@@ -22,6 +22,16 @@ opaque cProbe (path : @& String) (imageIdx : UInt32) : UInt32
 @[extern "tdl_spp"] opaque cSpp (token : UInt32) : UInt32
 @[extern "tdl_bps"] opaque cBps (token : UInt32) : UInt32
 @[extern "tdl_image_count"] opaque cImageCount (token : UInt32) : UInt32
+@[extern "tdl_compression"] opaque cCompression (token : UInt32) : UInt32
+@[extern "tdl_sample_format"] opaque cSampleFormat (token : UInt32) : UInt32
+@[extern "tdl_planar"] opaque cPlanar (token : UInt32) : UInt32
+@[extern "tdl_predictor"] opaque cPredictor (token : UInt32) : UInt32
+@[extern "tdl_rows_per_strip"] opaque cRowsPerStrip (token : UInt32) : UInt32
+@[extern "tdl_tile_width"] opaque cTileWidth (token : UInt32) : UInt32
+@[extern "tdl_tile_length"] opaque cTileLength (token : UInt32) : UInt32
+@[extern "tdl_segment_count"] opaque cSegmentCount (token : UInt32) : UInt32
+@[extern "tdl_orientation"] opaque cOrientation (token : UInt32) : UInt32
+@[extern "tdl_meta_hash"] opaque cMetaHash (token : UInt32) : UInt64
 
 structure CResult where
   status : UInt32
@@ -34,6 +44,16 @@ structure CResult where
   size : UInt64
   hash : UInt64
   imageCount : UInt32
+  compression : UInt32
+  sampleFormat : UInt32
+  planar : UInt32
+  predictor : UInt32
+  rowsPerStrip : UInt32
+  tileWidth : UInt32
+  tileLength : UInt32
+  segmentCount : UInt32
+  orientation : UInt32
+  metaHash : UInt64
   deriving Inhabited, Repr
 
 def probe (path : String) (imageIdx : UInt32) : CResult :=
@@ -47,7 +67,17 @@ def probe (path : String) (imageIdx : UInt32) : CResult :=
     bps := cBps status,
     size := cSize status,
     hash := cHash status,
-    imageCount := cImageCount status }
+    imageCount := cImageCount status,
+    compression := cCompression status,
+    sampleFormat := cSampleFormat status,
+    planar := cPlanar status,
+    predictor := cPredictor status,
+    rowsPerStrip := cRowsPerStrip status,
+    tileWidth := cTileWidth status,
+    tileLength := cTileLength status,
+    segmentCount := cSegmentCount status,
+    orientation := cOrientation status,
+    metaHash := cMetaHash status }
 
 def statusName : UInt32 → String
   | 0 => "OK"

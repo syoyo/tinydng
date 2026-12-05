@@ -130,59 +130,63 @@ def decU64 (big : Bool) (b : ByteArray) (i : Nat) : UInt64 :=
     (x4 <<< 32) ||| (x5 <<< 40) ||| (x6 <<< 48) ||| (x7 <<< 56)
 
 /-- Unsigned widening of a TIFF element, mirroring `td_val_uint_buf`.
-Returns `none` for types that reader does not accept. -/
+Reads the requested element directly (C reads by offset, not by validating the
+whole declared count first). -/
 def Entry.uintAt (e : Entry) (doc : Document) (i : Nat) : Option UInt64 := do
-  let p ← e.payload doc
-  let off := i * e.typeSize
-  if e.typeSize == 0 || off + e.typeSize > p.size then none else
+  if e.typeSize == 0 then none else
+  let off := e.dataOff + i * e.typeSize
+  let b := doc.data
+  if off + e.typeSize > b.size then none else
   let big := doc.bigEndian
   match e.typ with
-  | 1 | 2 | 7 => some (p.get! off).toUInt64
-  | 3 => some (decU16 big p off).toUInt64
-  | 4 | 13 => some (decU32 big p off).toUInt64
-  | 16 | 18 | 17 => some (decU64 big p off)
+  | 1 | 2 | 7 => some (b.get! off).toUInt64
+  | 3 => some (decU16 big b off).toUInt64
+  | 4 | 13 => some (decU32 big b off).toUInt64
+  | 16 | 18 | 17 => some (decU64 big b off)
   | _ => none
 
 /-- Signed integer widening for the real fallback. -/
 def Entry.intAt (e : Entry) (doc : Document) (i : Nat) : Option Int := do
-  let p ← e.payload doc
-  let off := i * e.typeSize
-  if e.typeSize == 0 || off + e.typeSize > p.size then none else
+  if e.typeSize == 0 then none else
+  let off := e.dataOff + i * e.typeSize
+  let b := doc.data
+  if off + e.typeSize > b.size then none else
   let big := doc.bigEndian
   match e.typ with
   | 6 =>
-      let v := (p.get! off).toNat
+      let v := (b.get! off).toNat
       some (if v ≥ 128 then (v : Int) - 256 else (v : Int))
   | 8 =>
-      let v := (decU16 big p off).toNat
+      let v := (decU16 big b off).toNat
       some (if v ≥ 0x8000 then (v : Int) - 0x10000 else (v : Int))
   | 9 =>
-      let v := (decU32 big p off).toNat
+      let v := (decU32 big b off).toNat
       some (if v ≥ 0x80000000 then (v : Int) - 0x100000000 else (v : Int))
   | 17 =>
-      let v := (decU64 big p off).toInt64
+      let v := (decU64 big b off).toInt64
       some v.toInt
   | _ => none
 
 /-- Real-valued read, mirroring `td_read_reals` / `td_r_val_real`. -/
 def Entry.realAt (e : Entry) (doc : Document) (i : Nat) : Option Float := do
-  let p ← e.payload doc
-  let off := i * e.typeSize
-  if e.typeSize == 0 || off + e.typeSize > p.size then none else
+  if e.typeSize == 0 then none else
+  let off := e.dataOff + i * e.typeSize
+  let b := doc.data
+  if off + e.typeSize > b.size then none else
   let big := doc.bigEndian
   match e.typ with
   | 5 =>
-      let num := (decU32 big p off).toNat
-      let den := (decU32 big p (off + 4)).toNat
+      let num := (decU32 big b off).toNat
+      let den := (decU32 big b (off + 4)).toNat
       some (if den == 0 then 0 else (num.toFloat / den.toFloat))
   | 10 =>
-      let num := (decU32 big p off).toInt32
-      let den := (decU32 big p (off + 4)).toInt32
+      let num := (decU32 big b off).toInt32
+      let den := (decU32 big b (off + 4)).toInt32
       some (if den == 0 then 0 else (Float.ofInt num.toInt / Float.ofInt den.toInt))
   | 11 =>
-      some (Float32.ofBits (decU32 big p off)).toFloat
+      some (Float32.ofBits (decU32 big b off)).toFloat
   | 12 =>
-      some (Float.ofBits (decU64 big p off))
+      some (Float.ofBits (decU64 big b off))
   | 6 | 8 | 9 | 17 =>
       match e.intAt doc i with
       | some v => some (Float.ofInt v)
@@ -461,14 +465,17 @@ def applyEntry (doc : Document) (ifdIndex : UInt32) (st : ParsedIFD)
     (e : Entry) : Except Error ParsedIFD := do
   match e.tag with
   | 0x0100 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with width := v.toUInt32 }, hasWidth := true }
       | none => return st
   | 0x0101 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with height := v.toUInt32 }, hasHeight := true }
       | none => return st
   | 0x0102 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v =>
           if v.toNat > 0xFFFF then
@@ -477,42 +484,52 @@ def applyEntry (doc : Document) (ifdIndex : UInt32) (st : ParsedIFD)
           else return { st with image := { st.image with bitsPerSample := v.toUInt16 }, hasBps := true }
       | none => return st
   | 0x0115 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with samplesPerPixel := v.toUInt16 }, hasSpp := true }
       | none => return st
   | 0x0103 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with compression := v.toUInt16 }, hasCompression := true }
       | none => return st
   | 0x011C =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with planarConfiguration := v.toUInt16 } }
       | none => return st
   | 0x013D =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with predictor := v.toUInt16 } }
       | none => return st
   | 0x0153 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with sampleFormat := v.toUInt16 } }
       | none => return st
   | 0x0116 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with rowsPerStrip := v.toUInt32 }, hasRows := true }
       | none => return st
   | 0x0142 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with tileWidth := v.toUInt32 }, hasTileWidth := true }
       | none => return st
   | 0x0143 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with image := { st.image with tileLength := v.toUInt32 }, hasTileLength := true }
       | none => return st
   | 0x0201 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with jpegIfOffset := v }
       | none => return st
   | 0x0202 =>
+      if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v => return { st with jpegIfByteCount := v, image := { st.image with jpegByteCount := v } }
       | none => return st

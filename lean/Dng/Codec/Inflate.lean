@@ -297,6 +297,13 @@ def decodeBlocks (r : IBit) (out : Array UInt8) (cap fuel : Nat)
             if bfinal == 1 then some out else decodeBlocks r out cap fuel
         else none
 
+def adler32 (bytes : ByteArray) : UInt32 :=
+  let st := bytes.foldl (init := ((1 : UInt32), (0 : UInt32))) fun st b =>
+    let a := (st.1 + b.toUInt32) % 65521
+    let s := (st.2 + a) % 65521
+    (a, s)
+  (st.2 <<< 16) ||| st.1
+
 def inflateZlib (input : ByteArray) (cap : Nat) : Option (Array UInt8) :=
   if input.size < 6 then none
   else
@@ -308,6 +315,11 @@ def inflateZlib (input : ByteArray) (cap : Nat) : Option (Array UInt8) :=
       match decodeBlocks { data := raw, pos := 0 } #[] cap
           (raw.size * 8 + cap + 64) with
       | none => none
-      | some out => some out
+      | some out =>
+        let stored := (input[input.size - 4]!.toUInt32 <<< 24) |||
+          (input[input.size - 3]!.toUInt32 <<< 16) |||
+          (input[input.size - 2]!.toUInt32 <<< 8) |||
+          input[input.size - 1]!.toUInt32
+        if adler32 (ByteArray.mk out) == stored then some out else none
 
 end Dng

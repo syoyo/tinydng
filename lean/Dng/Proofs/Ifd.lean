@@ -35,4 +35,14 @@ theorem image_cap_succ {imageCount : Nat} (h : imageCount < 1024) :
     imageCount + 1 ≤ 1024 := by
   omega
 
+
+/-! ## Step-function properties (P1.7 wiring) -/
+
+theorem parseDocumentStep_queue_empty (base : Document) (s : DocState) (hs : s.queue.size = 0) :
+    parseDocumentStep base s = .ok none := by
+  unfold parseDocumentStep
+  simp [hs]
+  rfl
+
 end Dng
+

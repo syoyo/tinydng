@@ -356,4 +356,71 @@ theorem ljpegDecodeBytes_size (d : ByteArray) (w h comps : Nat)
     rw [← hout]
     simpa using hsize
 
+/-! ## Loop trace (P3.12) -/
+
+theorem forIn_yield_trace {α β : Type} [Inhabited α] [Inhabited β] :
+    ∀ (l : List α) (init r : β) (f : α → β → Option (ForInStep β)),
+      forIn l init f = some r →
+      (∀ a b c, f a b = some (.done c) → False) →
+      ∃ ss : List β, ss.length = l.length + 1 ∧ ss.head? = some init ∧
+        ss.getLast? = some r ∧
+        ∀ i, i < l.length → f l[i]! ss[i]! = some (ForInStep.yield ss[i + 1]!) := by
+  intro l
+  induction l with
+  | nil =>
+      intro init r f h _hnd
+      simp at h
+      subst h
+      refine ⟨[init], by simp, by simp, by simp, ?_⟩
+      intro i hi
+      simp at hi
+  | cons a as ih =>
+      intro init r f h hnd
+      rw [List.forIn_cons] at h
+      cases hf : f a init with
+      | none => simp [hf] at h
+      | some s =>
+          cases s with
+          | done b => exact (hnd a init b hf).elim
+          | yield b =>
+              simp [hf] at h
+              obtain ⟨ss, hlen, hhead, hlast, hstep⟩ := ih b r f h hnd
+              refine ⟨init :: ss, by simp [hlen], by simp, ?_, ?_⟩
+              · cases ss with
+                | nil => simp at hlen
+                | cons s0 rest =>
+                  simp at hlast ⊢
+                  exact hlast
+              · intro i hi
+                cases i with
+                | zero =>
+                    cases ss with
+                    | nil => simp at hlen
+                    | cons s0 rest =>
+                      simp at hhead
+                      subst hhead
+                      simpa using hf
+                | succ i =>
+                    have hi' : i < as.length := by simpa using hi
+                    simpa using hstep i hi'
+
+/-- P3.12: the LJPEG decode loop yields a per-pixel step trace. -/
+theorem ljpegLoop_trace (w : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (total : Nat)
+    (init r : Array Nat × Array UInt8 × Nat)
+    (h : forIn (List.range total) init (fun idx s => ljpegStep w info tbl ent idx s) = some r) :
+    ∃ ss : List (Array Nat × Array UInt8 × Nat),
+      ss.length = total + 1 ∧ ss.head? = some init ∧ ss.getLast? = some r ∧
+      ∀ i, i < total → ljpegStep w info tbl ent i ss[i]! = some (ForInStep.yield ss[i + 1]!) := by
+  have htr := forIn_yield_trace (List.range total) init r
+    (fun idx s => ljpegStep w info tbl ent idx s) h
+    (by intro a b c hd; exact ljpegStep_not_done w info tbl ent a b c hd)
+  obtain ⟨ss, hlen, hhead, hlast, hstep⟩ := htr
+  refine ⟨ss, by simpa using hlen, hhead, hlast, ?_⟩
+  intro i hi
+  have hi' : i < (List.range total).length := by simpa using hi
+  have := hstep i hi'
+  have hr : (List.range total)[i]! = i := by simp [hi]
+  simpa [hr] using this
+
 end Dng

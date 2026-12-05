@@ -24,7 +24,7 @@ structure Exif where
   software : Option ByteArray := none
   datetime : Option ByteArray := none
   imageDescription : Option ByteArray := none
-  orientation : UInt16 := 1
+  orientation : UInt16 := 0
   shutterSpeed : Option (Int32 × Int32) := none
   apertureValue : Option (Int32 × Int32) := none
   exposureTime : Option (Int32 × Int32) := none

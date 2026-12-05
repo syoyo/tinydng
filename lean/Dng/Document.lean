@@ -96,8 +96,6 @@ def parseIFD (doc : Document) (off : Nat) (ifdIndex : UInt32)
     let img ← parseExifInto doc exifOff ifdIndex st.image
     st := { st with image := img }
   if st.hasWidth && st.hasHeight then
-    let rows := if st.hasRows && st.image.rowsPerStrip != 0 then st.image.rowsPerStrip else st.image.height
-    st := { st with image := { st.image with rowsPerStrip := rows } }
     let segs ← buildSegments doc ifdIndex st
     st := { st with image := { st.image with
              bitsPerSampleDecoded := st.image.bitsPerSample,
@@ -115,32 +113,47 @@ structure DocState where
 def enqueue (s : DocState) (off depth : Nat) : DocState :=
   { s with queue := s.queue.push (off, depth) }
 
+def parseDocumentStep (base : Document) (s : DocState) : Except Error (Option DocState) := do
+  if s.queue.size == 0 then return none
+  let (off, depth) := s.queue[0]!
+  let s := { s with queue := s.queue.extract 1 s.queue.size }
+  if off == 0 || off >= base.data.size then return some s
+  if s.visited.contains off then return some s
+  if s.ifdSeq >= 1024 then
+    throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
+            message := "too many IFDs" }
+  let s := { s with visited := s.visited.push off }
+  let st ← parseIFD base off s.ifdSeq.toUInt32
+  let s := { s with ifdSeq := s.ifdSeq + 1 }
+  let s := if depth < 8 then
+    st.subIFDs.foldl (fun s soff =>
+      if s.queue.size < (1 <<< 20) then enqueue s soff (depth + 1) else s) s
+  else s
+  let s := if st.nextIFD != 0 && s.queue.size < (1 <<< 20) then enqueue s st.nextIFD depth else s
+  if st.hasWidth && st.hasHeight then
+    if s.images.size >= 1024 then
+      throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
+              message := "too many images" }
+    return some { s with images := s.images.push st.image }
+  else
+    return some s
+
+def parseDocumentLoop (base : Document) : Nat → DocState → Except Error DocState
+  | 0, s =>
+    if s.queue.size == 0 then pure s
+    else throw { status := .unsupported, stage := .ifd, message := "IFD traversal fuel exhausted" }
+  | fuel + 1, s => do
+    match ← parseDocumentStep base s with
+    | none => pure s
+    | some s' => parseDocumentLoop base fuel s'
+
 def parseDocument (data : ByteArray) : Except Error Document := do
   let h ← parseHeader data
   let base : Document := { data, bigEndian := h.bigEndian, bigtiff := h.bigtiff }
-  let mut s : DocState := {}
-  if h.firstIfd != 0 then s := enqueue s h.firstIfd 0
-  while s.queue.size > 0 do
-    let (off, depth) := s.queue[0]!
-    s := { s with queue := s.queue.extract 1 s.queue.size }
-    if off == 0 || off >= data.size then continue
-    if s.visited.contains off then continue
-    if s.ifdSeq >= 1024 then
-      throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
-              message := "too many IFDs" }
-    s := { s with visited := s.visited.push off }
-    let st ← parseIFD base off s.ifdSeq.toUInt32
-    s := { s with ifdSeq := s.ifdSeq + 1 }
-    if depth < 8 then
-      for soff in st.subIFDs do
-        if s.queue.size < (1 <<< 20) then s := enqueue s soff (depth + 1)
-    if st.nextIFD != 0 && s.queue.size < (1 <<< 20) then
-      s := enqueue s st.nextIFD depth
-    if st.hasWidth && st.hasHeight then
-      if s.images.size >= 1024 then
-        throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
-                message := "too many images" }
-      s := { s with images := s.images.push st.image }
+  let s0 : DocState := if h.firstIfd != 0 then enqueue {} h.firstIfd 0 else {}
+  -- fuel: enough for every byte-offset visit plus bounded queue operations
+  let fuel := data.size + 2049
+  let s ← parseDocumentLoop base fuel s0
   if s.images.size == 0 then
     throw { status := .parse, stage := .ifd, message := "no image IFDs found" }
   let doc := { base with images := s.images, exif := s.images[0]! |>.exif }

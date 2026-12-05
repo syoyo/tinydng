@@ -102,7 +102,9 @@ def parseDht (d : ByteArray) (q stop fuel : Nat) (st : JpegInfo) :
     else
       let cls := d[q]!.toNat
       let tid := d[q]!.toNat &&& 15
-      let counts := (List.range 16).toArray.map (fun i => d[q + 1 + i]!.toNat)
+      -- 17-slot convention: counts[0] sentinel, counts[1..16] = L1..L16.
+      let counts := (List.range 17).toArray.map (fun i =>
+        if i == 0 then 0 else d[q + i]!.toNat)
       let ns := counts.foldl (fun a c => a + c) 0
       if cls >>> 4 != 0 || tid > 3 then none
       else if ns == 0 || ns > 256 || q + 17 + ns > stop then none

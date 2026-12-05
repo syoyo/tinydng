@@ -11,3 +11,5 @@ import Dng.Proofs.Ifd
 import Dng.Proofs.Geometry
 import Dng.Proofs.Codec
 import Dng.Proofs.Ljpeg
+import Dng.Proofs.Reader
+import Dng.Proofs.PackBits
