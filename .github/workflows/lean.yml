@@ -1,0 +1,25 @@
+name: lean
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  formalize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build tinydng v3 + FFI oracle
+        run: cd lean && bash ffi/build.sh
+      - name: Build model and proofs
+        run: cd lean && lake build
+      - name: Unit checks
+        run: cd lean && .lake/build/bin/dngunit
+      - name: Differential check
+        run: cd lean && .lake/build/bin/dngdiff
+      - name: ASan/UBSan corpus check
+        run: cd lean && bash tests/sanitize.sh

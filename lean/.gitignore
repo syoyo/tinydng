@@ -1,0 +1,4 @@
+.lake/
+ffi-build/obj/
+ffi-build/*.a
+.DS_Store

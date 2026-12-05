@@ -1,0 +1,19 @@
+# Local/private fixture assets (not tracked in git history).
+*.dng
+*.DNG
+*.tif
+*.TIF
+*.tiff
+*.TIFF
+*.cr2
+*.CR2
+*.cr3
+*.CR3
+*.arw
+*.ARW
+*.nef
+*.NEF
+*.jpg
+*.jpeg
+*.png
+*.exr
