@@ -20,6 +20,7 @@ import Dng.Proofs.Ljpeg
 import Dng.Proofs.Reader
 import Dng.Proofs.PackBits
 import Dng.Proofs.Unpack
+import Dng.Proofs.Packed
 import Dng.Proofs.Lzw
 import Dng.Proofs.Decode
 import Dng.Codec.JpegImage

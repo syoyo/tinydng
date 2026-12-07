@@ -75,6 +75,11 @@ pipeline).
   The multi-byte peel helpers `set2_extract_succ`/`set4_extract_succ` and the
   store rewrites `writeLE16_eq`/`writeLE32_eq`/`writeLE16_be`/`writeLE32_be_eq`
   underlie them.
+- `Proofs/Packed.lean` (Phase 4 packed samples): the bit-refill invariant
+  `refill_spec` — after the MSB-first byte refill loop, `nb' = nb + 8·(rp'-rp)`
+  and `bb' = bb·256^(rp'-rp) + bytesBE src (rp'-rp) rp` — via
+  `bytesBE_front`/`refill_rp_ge`.  This is the core building block for the
+  value-level 1..15-bit packed-sample specification.
 - `Proofs/Segments.lean`: `buildSegments_bounds` proves every segment from a
   successful `buildSegments` satisfies `offset + byteCount ≤ data.size`,
   via `buildTileSegments_bounds`/`buildStripSegments_bounds` and the
