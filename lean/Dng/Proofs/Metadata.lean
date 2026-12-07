@@ -616,4 +616,35 @@ theorem foldl_enqueue_images (soffs : List Nat) (s : DocState) (g : DocState →
     · rw [ih, enqueue_images]
     · rw [ih]
 
+/-! ## `parseIFD` entry-loop step preserves `image.segments` -/
+
+/-- One `parseIFD` entry-loop step (in its `let pos` desugared form) preserves
+`image.segments` on a `.yield`. -/
+theorem step_segments {doc : Document} {ifdIndex : UInt32} {entriesStart stride inlineCap i : Nat}
+    {a b : ParsedIFD}
+    (hs2 : (let pos := entriesStart + i * stride
+            (match parseEntryRow doc pos stride inlineCap
+              { data := doc.data, pos := pos,
+                endian := if doc.bigEndian = true then Endian.big else Endian.little } with
+            | Except.error err => Except.error err
+            | Except.ok e =>
+              if e.typeSize = 0 then pure (ForInStep.yield a)
+              else match applyEntry doc ifdIndex a e with
+                | Except.error err => Except.error err
+                | Except.ok o => pure (ForInStep.yield o))) = .ok (ForInStep.yield b)) :
+    b.image.segments = a.image.segments := by
+  simp only [] at hs2
+  split at hs2
+  · cases hs2
+  · rename_i e _
+    split at hs2
+    · simp only [pure, Except.pure, Except.ok.injEq] at hs2
+      obtain rfl := ForInStep.yield.inj hs2; rfl
+    · split at hs2
+      · cases hs2
+      · rename_i o ho
+        simp only [pure, Except.pure, Except.ok.injEq] at hs2
+        obtain rfl := ForInStep.yield.inj hs2
+        rw [applyEntry_segments ho]
+
 end Dng

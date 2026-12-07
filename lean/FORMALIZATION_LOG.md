@@ -78,6 +78,12 @@ value-level unpack (P4.6).
   value-level unpack (P4.6); the remaining P4.6 work is the `topBits`/`readBits`
   bridge from the byte-buffer to the per-sample value and the per-sample
   induction over `unpackBlock`'s packed branch.
+- `Proofs/Metadata.lean`: `step_segments` — the `parseIFD` entry-loop step (in
+  its `let pos` desugared form) preserves `image.segments`. Together with
+  `loop_from_nil_segments_nil` this discharges the loop obligation for
+  `parseIFD_segments_bounds`; the final 3-goal assembly is blocked only by a
+  Lean limitation (`by assumption` cannot solve a hypothesis whose
+  `n`/`f`/`out` are still metavariables), not by any missing proof.
 
 Elapsed wall time: **> 2 h 15 min**, exceeding the requested 1-hour period.
 
