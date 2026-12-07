@@ -546,4 +546,74 @@ theorem applyEntry_segments {doc : Document} {ifdIndex : UInt32} {st st' : Parse
   all_goals (try rfl)
   all_goals (try (exact applyDngTag_segments (by assumption)))
 
+/-- `parseExifInto` never touches `image.segments` (its entry loop applies
+`applyDngTag`, which preserves segments). -/
+theorem parseExifInto_segments {doc : Document} {off : Nat} {ifdIndex : UInt32} {img out : ImageInfo}
+    (h : parseExifInto doc off ifdIndex img = .ok out) : out.segments = img.segments := by
+  unfold parseExifInto at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (refine forIn_except_preserves (List.range _) _ (fun s : ImageInfo => s.segments = img.segments) ?_ ?_ img rfl _ (by assumption))
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        try (cases hstep)
+        try (exact hb)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          try (cases hstep)
+          try (rw [applyDngTag_segments ho, hb])
+
+/-- A `forIn` loop starting from `{}` whose steps preserve `image.segments`
+leaves `image.segments = #[]`. -/
+theorem loop_from_nil_segments_nil {n : Nat}
+    {f : Nat → ParsedIFD → Except Error (ForInStep ParsedIFD)}
+    {out : ParsedIFD} (h : forIn (List.range n) ({} : ParsedIFD) f = .ok out)
+    (hy : ∀ i s t, f i s = .ok (.yield t) → t.image.segments = s.image.segments)
+    (hd : ∀ i s t, f i s = .ok (.done t) → t.image.segments = s.image.segments) :
+    out.image.segments = #[] := by
+  have hc : out.image.segments = ({} : ParsedIFD).image.segments :=
+    forIn_except_preserves (List.range n) f
+      (fun s : ParsedIFD => s.image.segments = ({} : ParsedIFD).image.segments)
+      (by intro i s t hs hb; rw [hy i s t hs, hb])
+      (by intro i s t hs hb; rw [hd i s t hs, hb]) _ rfl out h
+  simpa using hc
+
+/-! ## Document-traversal helper lemmas (P3.5) -/
+
+/-- `enqueue` only changes `queue`, so `images` is unchanged. -/
+theorem enqueue_images (s : DocState) (off depth : Nat) : (enqueue s off depth).images = s.images := rfl
+
+/-- A `foldl` of `enqueue` steps (guarded or not) leaves `images` unchanged. -/
+theorem foldl_enqueue_images (soffs : List Nat) (s : DocState) (g : DocState → Nat) :
+    (soffs.foldl (fun s soff => if s.queue.size < (1 <<< 20) then enqueue s soff (g s) else s) s).images
+      = s.images := by
+  induction soffs generalizing s with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    split
+    · rw [ih, enqueue_images]
+    · rw [ih]
+
 end Dng
