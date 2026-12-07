@@ -647,4 +647,46 @@ theorem step_segments {doc : Document} {ifdIndex : UInt32} {entriesStart stride 
         obtain rfl := ForInStep.yield.inj hs2
         rw [applyEntry_segments ho]
 
+/-- The `parseIFD` entry loop, stated with the concrete entry-table geometry
+(`cs` = count-size, `stride`, `ic` = inline capacity — the bigtiff-selected
+constants), started from `{}`, leaves `image.segments = #[]`. -/
+theorem parseIFD_loop_segments_nil (doc : Document) (ifdIndex : UInt32) (off cs stride ic n : Nat) :
+    ∀ (out : ParsedIFD),
+      forIn (List.range n) ({} : ParsedIFD) (fun i (__s : ParsedIFD) =>
+        match parseEntryRow doc (off + cs + i * stride) stride ic
+          { data := doc.data, pos := off + cs + i * stride,
+            endian := if doc.bigEndian = true then Endian.big else Endian.little } with
+        | Except.error err => Except.error err
+        | Except.ok e =>
+          if e.typeSize = 0 then pure (ForInStep.yield __s)
+          else match applyEntry doc ifdIndex __s e with
+            | Except.error err => Except.error err
+            | Except.ok o => pure (ForInStep.yield o)) = .ok out →
+      out.image.segments = #[] := by
+  intro out h
+  refine loop_from_nil_segments_nil h ?_ ?_
+  · intro i a b hs2
+    split at hs2
+    · cases hs2
+    · rename_i e _
+      split at hs2
+      · simp only [pure, Except.pure, Except.ok.injEq] at hs2
+        obtain rfl := ForInStep.yield.inj hs2; rfl
+      · split at hs2
+        · cases hs2
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hs2
+          obtain rfl := ForInStep.yield.inj hs2
+          rw [applyEntry_segments ho]
+  · intro i a b hs2
+    split at hs2
+    · cases hs2
+    · rename_i e _
+      split at hs2
+      · simp only [pure, Except.pure, Except.ok.injEq] at hs2; cases hs2
+      · split at hs2
+        · cases hs2
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hs2; cases hs2
+
 end Dng
