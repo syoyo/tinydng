@@ -41,6 +41,23 @@ def main : IO UInt32 := do
   failures := failures + (← check "unpackBlock size" (packed.size == 4))
   failures := failures + (← check "unpackBlock bytes"
     (packed[0]! == 1 && packed[1]! == 2 && packed[2]! == 3 && packed[3]! == 4))
+  -- Packed MSB-first sample decoding (the P4.6 code path).
+  let p4 := unpackBlock (ByteArray.mk #[0xAB, 0xCD]) 4 1 1 4 false false
+  failures := failures + (← check "packed bps4"
+    (p4.toList == [0xA, 0xB, 0xC, 0xD]))
+  let p12 := unpackBlock (ByteArray.mk #[0xAB, 0xCD, 0xEF]) 2 1 1 12 false false
+  failures := failures + (← check "packed bps12"
+    (p12.toList == [0xBC, 0x0A, 0xEF, 0x0D]))
+  let p1 := unpackBlock (ByteArray.mk #[0x80]) 8 1 1 1 false false
+  failures := failures + (← check "packed bps1"
+    (p1.toList == [1, 0, 0, 0, 0, 0, 0, 0]))
+  -- bps=16 LSB-first is a memcpy; bps=16 MSB-first swaps each pair.
+  let p16 := unpackBlock (ByteArray.mk #[0x12, 0x34]) 1 1 1 16 false false
+  failures := failures + (← check "bps16 le"
+    (p16.toList == [0x12, 0x34]))
+  let p16be := unpackBlock (ByteArray.mk #[0x12, 0x34]) 1 1 1 16 true false
+  failures := failures + (← check "bps16 be"
+    (p16be.toList == [0x34, 0x12]))
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0
