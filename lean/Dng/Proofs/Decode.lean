@@ -1,0 +1,185 @@
+import Dng.Decode
+import Dng.Proofs.Unpack
+
+/-!
+# Whole-image decode pipeline properties
+
+Machine-checked bounds and size invariants for `segmentInput`,
+`decodeBlockStored`, and `decodeImage`:
+* `segmentInput` returns `need` bytes and proves `seg.offset + need ≤ doc.data.size`,
+* `decodeBlockStored` produces `bw * bh * spp * outBytesFor bps` bytes,
+* `decodeImage` produces `width * height * samplesPerPixel * outBytesFor bps` bytes.
+-/
+
+namespace Dng
+
+theorem segmentInput_size {doc : Document} {seg : Segment} {need : Nat} {raw : ByteArray}
+    (h : segmentInput doc seg need = .ok raw) :
+    raw.size = need ∧ seg.offset.toNat + need ≤ doc.data.size := by
+  unfold segmentInput at h
+  dsimp only at h
+  split at h
+  · simp [decodeFail, throw] at h
+  · rename_i hguard
+    simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+    simp only [pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    refine ⟨?_, by omega⟩
+    simp [Nat.min_eq_left (by omega : seg.offset.toNat + need ≤ doc.data.size),
+          Nat.add_sub_cancel_left]
+
+private theorem except_bind_ok {α β : Type} {x : Except Error α} {f : α → Except Error β}
+    {r : β} (h : (x >>= f) = .ok r) :
+    ∃ a, x = .ok a ∧ f a = .ok r := by
+  cases x with
+  | error e => simp [bind, Except.bind] at h
+  | ok a => exact ⟨a, rfl, h⟩
+
+private theorem decodeBlockStored_tail (doc : Document) (img : ImageInfo)
+    (bw bh spp need : Nat) (src : ByteArray) (blk : Array UInt8)
+    (h : (if (src.size != need) = true then decodeFail .decode "decompressed size mismatch"
+      else if (img.predictor == 2) = true then
+        if (img.sampleFormat == 3) = true then decodeFail .unsupported "predictor 2 invalid for float samples"
+        else pure (unpredictH (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp (outBytesFor img.bitsPerSample.toNat))
+      else if (img.predictor == 3) = true then
+        if (img.sampleFormat != 3) = true then decodeFail .unsupported "predictor 3 requires float samples"
+        else pure (unpredictFP (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp (outBytesFor img.bitsPerSample.toNat))
+      else pure (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false)) = .ok blk) :
+    blk.size = bw * bh * spp * outBytesFor img.bitsPerSample.toNat := by
+  split at h
+  · simp [decodeFail, throw] at h
+  · split at h
+    · split at h
+      · simp [decodeFail, throw] at h
+      · simp only [pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        rw [unpredictH_size, unpackBlock_size]
+    · split at h
+      · split at h
+        · simp [decodeFail, throw] at h
+        · simp only [pure, Except.pure, Except.ok.injEq] at h
+          subst h
+          rw [unpredictFP_size, unpackBlock_size]
+      · simp only [pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        exact unpackBlock_size _ _ _ _ _ _ _
+
+theorem decodeBlockStored_size {doc : Document} {img : ImageInfo} {seg : Segment}
+    {bw bh spp : Nat} {blk : Array UInt8}
+    (h : decodeBlockStored doc img seg bw bh spp = .ok blk) :
+    blk.size = bw * bh * spp * outBytesFor img.bitsPerSample.toNat := by
+  unfold decodeBlockStored at h
+  simp only [bind, pure, Except.bind, decodeFail] at h
+  split at h <;> try split at h <;> try split at h <;> try split at h <;>
+    try split at h <;> try split at h <;> try split at h <;> try split at h <;>
+    try split at h <;> try split at h <;> try split at h <;> try split at h <;>
+    all_goals (try (simp_all [unpackBlock_size, unpredictH_size, unpredictFP_size, Except.ok.injEq, reduceCtorEq, Except.pure, pure]))
+  all_goals (try contradiction)
+  all_goals (try (simp only [Except.pure, Except.ok.injEq] at h; subst h; simp [unpredictH_size, unpredictFP_size, unpackBlock_size]))
+
+private theorem foldlMError_size {α : Type} (f : Array UInt8 → α → Except Error (Array UInt8))
+    (hf : ∀ acc x out, f acc x = .ok out → out.size = acc.size) :
+    ∀ (l : List α) (acc out : Array UInt8),
+      foldlMError f l acc = .ok out → out.size = acc.size := by
+  intro l
+  induction l with
+  | nil =>
+    intro acc out h
+    simp only [foldlMError, Except.ok.injEq] at h
+    subst h
+    rfl
+  | cons x xs ih =>
+    intro acc out h
+    simp only [foldlMError, bind, Except.bind] at h
+    obtain ⟨b, hb, hrest⟩ := except_bind_ok h
+    rw [ih b out hrest, hf acc x b hb]
+
+private theorem foldl_preserves_size {α : Type} (l : List α)
+    (f : Array UInt8 → α → Array UInt8)
+    (hf : ∀ a x, (f a x).size = a.size) (init : Array UInt8) :
+    (l.foldl f init).size = init.size := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    rw [ih (f init x), hf init x]
+
+theorem copyBlockBytes_size (out block : Array UInt8) (dstOff srcOff ob : Nat) :
+    (copyBlockBytes out block dstOff srcOff ob).size = out.size := by
+  unfold copyBlockBytes
+  apply foldl_preserves_size
+  intro a b
+  simp [Array.size_set!]
+
+theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
+    (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
+    (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
+  unfold scatterBlockWith
+  apply foldl_preserves_size
+  · intro a dy
+    apply foldl_preserves_size
+    · intro a2 dx
+      dsimp only
+      split
+      · apply foldl_preserves_size
+        · intro a3 c
+          split
+          · exact copyBlockBytes_size _ _ _ _ _
+          · rfl
+      · rfl
+
+theorem scatterBlock_size (out block : Array UInt8) (seg : Segment)
+    (bw bh spp effSpp ob w h : Nat) (planar : Bool) :
+    (scatterBlock out block seg bw bh spp effSpp ob w h planar).size = out.size := by
+  unfold scatterBlock
+  split
+  · exact scatterBlockWith_size _ _ _ _ _ _ _ _ _ _ _
+  · exact scatterBlockWith_size _ _ _ _ _ _ _ _ _ _ _
+
+theorem decodeSegment_size (doc : Document) (img : ImageInfo) (out : Array UInt8)
+    (seg : Segment) {res : Array UInt8}
+    (h : decodeSegment doc img out seg = .ok res) :
+    res.size = out.size := by
+  unfold decodeSegment at h
+  simp only [bind, pure, Except.bind, decodeFail] at h
+  split at h
+  · simp only [pure, Except.pure, Except.ok.injEq] at h
+    cases h
+    rfl
+  · split at h
+    · simp [decodeFail] at h
+    · split at h
+      · simp [decodeFail] at h
+      · cases h
+        rw [scatterBlock_size]
+
+/-- `decodeImage` always produces `width * height * samplesPerPixel * outBytesFor bps` bytes. -/
+theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
+    (h : decodeImage doc img = .ok out) :
+    out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+      outBytesFor img.bitsPerSample.toNat := by
+  simp only [decodeImage, bind, pure, Except.bind, decodeFail] at h
+  by_cases h1 : (img.width.toNat == 0 || img.height.toNat == 0 || img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true
+  · rw [if_pos h1] at h
+    simp [decodeFail] at h
+  · rw [if_neg h1] at h
+    by_cases h2 : (img.planarConfiguration != 1 && img.planarConfiguration != 2) = true
+    · rw [if_pos h2] at h
+      simp [decodeFail] at h
+    · rw [if_neg h2] at h
+      by_cases h3 : (img.bitsPerSample.toNat == 0 || (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true
+      · rw [if_pos h3] at h
+        simp [decodeFail] at h
+      · rw [if_neg h3] at h
+        by_cases h4 : img.width.toNat * img.height.toNat > 1 <<< 30
+        · rw [if_pos h4] at h
+          simp [decodeFail] at h
+        · rw [if_neg h4] at h
+          have hsz := foldlMError_size (decodeSegment doc img) ?_ img.segments.toList
+            (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat * outBytesFor img.bitsPerSample.toNat) 0)
+            out h
+          · simpa using hsz
+          · intro acc seg res hseg
+            exact decodeSegment_size doc img acc seg hseg
+
+end Dng

@@ -1,0 +1,549 @@
+import Dng.Document
+import Dng.Proofs.Segments
+import Dng.Proofs.Format
+
+/-!
+# Parser-level IFD/EXIF offset invariants
+-/
+
+namespace Dng
+
+theorem parseExifInto_out_of_range {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {img : ImageInfo} (h : doc.data.size ≤ off) :
+    parseExifInto doc off ifdIndex img =
+      .error { status := .bounds, stage := .ifd, ifd := ifdIndex, tag := 0x8769,
+               offset := off.toUInt64, message := "EXIF IFD out of range" } := by
+  unfold parseExifInto
+  rw [if_pos (show off >= doc.data.size by omega)]
+  rfl
+
+theorem parseExifInto_off_lt {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {img out : ImageInfo}
+    (h : parseExifInto doc off ifdIndex img = .ok out) :
+    off < doc.data.size := by
+  by_cases hs : off < doc.data.size
+  · exact hs
+  · have hge : doc.data.size ≤ off := by omega
+    rw [parseExifInto_out_of_range hge] at h
+    simp at h
+
+theorem parseIFD_out_of_range {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    (h : doc.data.size ≤ off) :
+    parseIFD doc off ifdIndex =
+      .error { status := .bounds, stage := .ifd, ifd := ifdIndex,
+               offset := off.toUInt64, message := "IFD offset out of range" } := by
+  unfold parseIFD
+  rw [if_pos (show off >= doc.data.size by omega)]
+  rfl
+
+theorem parseIFD_off_lt {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {out : ParsedIFD} (h : parseIFD doc off ifdIndex = .ok out) :
+    off < doc.data.size := by
+  by_cases hs : off < doc.data.size
+  · exact hs
+  · have hge : doc.data.size ≤ off := by omega
+    rw [parseIFD_out_of_range hge] at h
+    simp at h
+
+/-! ## `readU64Array` success contract (P3.1) -/
+
+/-- `Entry.payload` returns exactly `count * typeSize` bytes. -/
+theorem payload_size_eq {e : Entry} {doc : Document} {p : ByteArray}
+    (h : e.payload doc = some p) : p.size = e.count.toNat * e.typeSize := by
+  unfold Entry.payload at h
+  by_cases hts : e.typeSize = 0
+  · simp [hts] at h
+  · have hb : (e.typeSize == 0) = false := by simp [hts]
+    simp only [hb, if_false, Bool.false_eq_true] at h
+    split at h
+    · simp only [Option.some.injEq] at h; subst h
+      simp [ByteArray.size_extract]; omega
+    · simp at h
+
+/-- A `payload` result lies inside the document buffer. -/
+theorem payload_dataOff_le {e : Entry} {doc : Document} {p : ByteArray}
+    (h : e.payload doc = some p) :
+    e.dataOff + e.count.toNat * e.typeSize ≤ doc.data.size := by
+  unfold Entry.payload at h
+  by_cases hts : e.typeSize = 0
+  · have hb : (e.typeSize == 0) = true := by simp [hts]
+    simp [hb] at h
+  · have hb : (e.typeSize == 0) = false := by simp [hts]
+    simp only [hb, if_false, Bool.false_eq_true] at h
+    split at h
+    · rename_i hle; exact hle
+    · simp at h
+
+/-- `readU64Array` rejects a count above the cap. -/
+theorem readU64Array_guard {e : Entry} {doc : Document} {max : Nat} {ifdIndex : UInt32}
+    (h : e.count.toNat > max) :
+    readU64Array e doc max ifdIndex =
+      .error { status := .bounds, stage := .ifd, ifd := ifdIndex, tag := e.tag,
+               message := "array count exceeds cap" } := by
+  unfold readU64Array
+  simp only [h, if_true]
+  split <;> rfl
+
+/-- A successful `readU64Array` returns exactly `count` values, capped at `max`. -/
+theorem readU64Array_count_le {e : Entry} {doc : Document} {max : Nat}
+    {ifdIndex : UInt32} {vals : Array UInt64}
+    (h : readU64Array e doc max ifdIndex = .ok vals) :
+    vals.size = e.count.toNat ∧ e.count.toNat ≤ max := by
+  have hgt : ¬ e.count.toNat > max := by
+    intro hgt
+    rw [readU64Array_guard hgt] at h; simp at h
+  unfold readU64Array at h
+  simp only [hgt, if_false, pure, Except.pure] at h
+  by_cases hz : e.count.toNat == 0
+  · simp only [hz, if_true, Except.ok.injEq] at h
+    subst h
+    simp only [beq_iff_eq] at hz
+    exact ⟨by simp [hz], by omega⟩
+  · simp only [hz, if_false] at h
+    cases hp : e.payload doc with
+    | none => simp [hp] at h
+    | some p =>
+      simp only [hp] at h
+      by_cases hlt : p.size < e.count.toNat * e.typeSize
+      · simp only [hlt, if_true, bind, Except.bind] at h
+        exact absurd h (by simp)
+      · simp only [hlt, if_false, bind, Except.bind] at h
+        cases hu : e.uints doc max with
+        | none => simp [hu] at h
+        | some u =>
+          simp only [hu] at h
+          by_cases hne : (u.size != e.count.toNat) = true
+          · simp only [hne, if_true, bind, Except.bind] at h
+            exact absurd h (by simp)
+          · have hne' : u.size = e.count.toNat := by simpa using hne
+            simp only [hne, if_false, Bool.false_eq_true, bind, Except.bind, pure, Except.pure] at h
+            simp only [Except.ok.injEq] at h
+            subst h
+            exact ⟨hne', by omega⟩
+
+/-- A successful `readU64Array` with a non-empty count reads within the file. -/
+theorem readU64Array_extent {e : Entry} {doc : Document} {max : Nat}
+    {ifdIndex : UInt32} {vals : Array UInt64}
+    (h : readU64Array e doc max ifdIndex = .ok vals) (hpos : 0 < e.count.toNat) :
+    e.dataOff + e.count.toNat * e.typeSize ≤ doc.data.size := by
+  have hgt : ¬ e.count.toNat > max := by
+    intro hgt; rw [readU64Array_guard hgt] at h; simp at h
+  unfold readU64Array at h
+  simp only [hgt, if_false, pure, Except.pure] at h
+  have hz : (e.count.toNat == 0) = false := by
+    simp only [beq_eq_false_iff_ne]; omega
+  simp only [hz, if_false] at h
+  cases hp : e.payload doc with
+  | none => simp [hp] at h
+  | some p => exact payload_dataOff_le hp
+
+/-! ## SubIFD cap (P3.2) -/
+
+/-- `applyEntry` preserves the `subIFDs.size ≤ 4096` invariant (the only tag
+that writes `subIFDs`, `0x014A`, reads at most `4096` offsets). -/
+theorem applyEntry_subIFDs_size_le {doc : Document} {ifdIndex : UInt32}
+    {st st' : ParsedIFD} {e : Entry}
+    (h : applyEntry doc ifdIndex st e = .ok st') (hin : st.subIFDs.size ≤ 4096) :
+    st'.subIFDs.size ≤ 4096 := by
+  unfold applyEntry at h
+  split at h
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [bind, Except.bind] at h; split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (exact hin))
+  all_goals (simp only [Array.size_map])
+  all_goals (first
+    | (exact hin)
+    | (have hc := readU64Array_count_le
+        (show readU64Array e doc 4096 ifdIndex = .ok _ from by assumption); omega))
+
+/-! ## Fixed-capacity metadata bundle (P3.3) -/
+
+/-- A `List.foldl` of `Array`-preserving steps preserves the array size. -/
+private theorem foldl_arr_size_pres {α β : Type} (l : List α) (f : Array β → α → Array β)
+    (hf : ∀ b x, (f b x).size = b.size) (init : Array β) :
+    (l.foldl f init).size = init.size := by
+  induction l generalizing init with
+  | nil => rfl
+  | cons x xs ih => simp only [List.foldl_cons]; rw [ih, hf init x]
+
+/-- `mergeFixed` always yields an array of the fixed capacity. -/
+theorem mergeFixed_size {α : Type} [Inhabited α] (old vals : Array α) (n : Nat) (d : α) :
+    (mergeFixed old vals n d).size = n := by
+  unfold mergeFixed
+  rw [foldl_arr_size_pres _ _ (fun a i => by split <;> simp) (pad old n d), pad_size]
+
+/-- Bundled fixed-capacity invariant for the metadata arrays that the C library
+stores at fixed size (CFA pattern, matrices, levels, tone curve, etc.). -/
+structure MetaOk (img : ImageInfo) : Prop where
+  cfa_pattern : img.cfa.pattern.size = 16
+  cfa_planeColor : img.cfa.planeColor.size = 4
+  raw_blackLevel : img.raw.blackLevel.size = 4
+  raw_whiteLevel : img.raw.whiteLevel.size = 4
+  raw_colorMatrix1 : img.raw.colorMatrix1.size = 9
+  raw_colorMatrix2 : img.raw.colorMatrix2.size = 9
+  raw_forwardMatrix1 : img.raw.forwardMatrix1.size = 9
+  raw_forwardMatrix2 : img.raw.forwardMatrix2.size = 9
+  raw_cameraCalibration1 : img.raw.cameraCalibration1.size = 9
+  raw_cameraCalibration2 : img.raw.cameraCalibration2.size = 9
+  raw_analogBalance : img.raw.analogBalance.size = 3
+  raw_asShotNeutral : img.raw.asShotNeutral.size = 3
+  raw_dngVersion : img.raw.dngVersion.size = 4
+  raw_activeArea : img.raw.activeArea.size = 4
+  raw_profileToneCurve : img.raw.profileToneCurve.size = 64
+  raw_noiseProfile : img.raw.noiseProfile.size = 8
+  raw_cr2Slices : img.raw.cr2Slices.size = 3
+
+theorem metaOk_default : MetaOk ({} : ImageInfo) :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- Applying any DNG metadata tag preserves the fixed-capacity bundle: every
+fixed array is written through `mergeFixed`/`pad` (which yield exactly their
+capacity), and all other tags leave `cfa`/`raw` untouched. -/
+theorem applyDngTag_preserves_metaOk {doc : Document} {ifdIndex : UInt32}
+    {img out : ImageInfo} {e : Entry}
+    (h : applyDngTag doc ifdIndex img e = .ok out) (hin : MetaOk img) :
+    MetaOk out := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+    h17⟩ := hin
+  unfold applyDngTag at h
+  split at h
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try (dsimp only at h; split at h))
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
+  all_goals (simp only [mergeFixed_size, pad_size, h1, h2, h3, h4, h5, h6, h7, h8, h9,
+    h10, h11, h12, h13, h14, h15, h16, h17])
+
+/-- `parseExifInto` preserves the fixed-capacity bundle: its entry loop skips
+zero-size entries and otherwise applies `applyDngTag`, which preserves `MetaOk`. -/
+theorem parseExifInto_preserves_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {img out : ImageInfo} (h : parseExifInto doc off ifdIndex img = .ok out)
+    (hin : MetaOk img) : MetaOk out := by
+  unfold parseExifInto at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (rename_i hloop)
+  all_goals (refine forIn_except_preserves (List.range _) _ MetaOk ?_ ?_ img hin out hloop)
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        first | (cases hstep; exact hb) | (cases hstep)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          first | (cases hstep; exact applyDngTag_preserves_metaOk ho hb) | (cases hstep)
+
+set_option backward.split false
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+/-- `applyEntry` preserves the fixed-capacity bundle: every structural tag only
+writes scalar fields (leaving `cfa`/`raw` untouched), and the fallback tag goes
+through `applyDngTag_preserves_metaOk`. -/
+theorem applyEntry_preserves_metaOk {doc : Document} {ifdIndex : UInt32}
+    {st st' : ParsedIFD} {e : Entry}
+    (h : applyEntry doc ifdIndex st e = .ok st') (hin : MetaOk st.image) :
+    MetaOk st'.image := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩ := hin
+  unfold applyEntry at h
+  split at h
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [bind, Except.bind] at h; split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (dsimp only []))
+  all_goals (try (exact applyDngTag_preserves_metaOk (by assumption) ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10,
+    h11, h12, h13, h14, h15, h16, h17⟩))
+  all_goals (try (exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩))
+  all_goals (try (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩))
+  all_goals (simp only [h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17])
+
+set_option backward.split false
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+/-- A `parseIFD` result keeps the SubIFD count at most `4096`; since `parseIFD`
+starts from `{}` (`subIFDs = #[]`), the bound holds unconditionally. -/
+theorem parseIFD_subIFDs_size_le {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
+    (h : parseIFD doc off ifdIndex = .ok st) : st.subIFDs.size ≤ 4096 := by
+  unfold parseIFD at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try (dsimp only []))
+  all_goals (refine forIn_except_preserves (List.range _) _ (fun s : ParsedIFD => s.subIFDs.size ≤ 4096) ?_ ?_ ({} : ParsedIFD) (by simp) _ (by assumption))
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        first | (cases hstep; exact hb) | (cases hstep)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          first | (cases hstep; exact applyEntry_subIFDs_size_le ho hb) | (cases hstep)
+
+set_option backward.split false
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+/-- A `parseIFD` result's `exifIfdOffset`, when present, is a valid file offset
+(the EXIF IFD was parsed successfully). -/
+theorem parseIFD_exifOffset_lt {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {st : ParsedIFD} {exifOff : Nat}
+    (h : parseIFD doc off ifdIndex = .ok st) (he : st.exifIfdOffset = some exifOff) :
+    exifOff < doc.data.size := by
+  unfold parseIFD at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try (dsimp only [] at he))
+  all_goals (try (simp_all only [Option.some.injEq]))
+  all_goals (try (exact parseExifInto_off_lt (by assumption)))
+  all_goals (try (exact parseExifInto_off_lt (by simp_all)))
+  all_goals (try (exfalso; simp_all))
+
+/-! ## Opcode-list parser (P3.6) -/
+
+/-- A too-short opcode-list payload is left unparsed. -/
+theorem parseOpcodeList_short (l : UInt32) (p : ByteArray) (img : ImageInfo)
+    (h : p.size < 4) : parseOpcodeList l p img = img := by
+  unfold parseOpcodeList; simp only [h, if_true]
+
+/-- An opcode list declaring more than `maxOpcodes` opcodes is skipped. -/
+theorem parseOpcodeList_toomany (l : UInt32) (p : ByteArray) (img : ImageInfo)
+    (h : ¬ p.size < 4) (h2 : (decU32 true p 0).toNat > maxOpcodes) :
+    parseOpcodeList l p img = img := by
+  unfold parseOpcodeList; simp only [h, if_false, h2, if_true]
+
+/-- `MetaOk` transfers across image infos agreeing on `cfa` and `raw`. -/
+theorem metaOk_congr {a b : ImageInfo} (ha : MetaOk a) (hcf : b.cfa = a.cfa)
+    (hrw : b.raw = a.raw) : MetaOk b := by
+  obtain ⟨h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,h12,h13,h14,h15,h16,h17⟩ := ha
+  refine ⟨?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_,?_⟩ <;>
+    simp only [hcf, hrw, h1,h2,h3,h4,h5,h6,h7,h8,h9,h10,h11,h12,h13,h14,h15,h16,h17]
+
+/-- `buildSegments`'s tail only writes `bitsPerSampleDecoded`, `segments` and
+`jpegByteCount`, so the fixed-capacity bundle survives it. -/
+theorem metaOk_setSegs {a : ImageInfo} (h : MetaOk a) (bps : UInt16)
+    (segs : Array Segment) (jbc : UInt64) :
+    MetaOk { a with bitsPerSampleDecoded := bps, segments := segs, jpegByteCount := jbc } :=
+  metaOk_congr h rfl rfl
+
+/-- Transport the `MetaOk` invariant across a `forIn` loop. -/
+theorem forIn_metaOk_gen {n : Nat} {f : Nat → ParsedIFD → Except Error (ForInStep ParsedIFD)}
+    {init out : ParsedIFD}
+    (h : forIn (List.range n) init f = .ok out) (hin : MetaOk init.image)
+    (hy : ∀ i s t, f i s = .ok (.yield t) → MetaOk s.image → MetaOk t.image)
+    (hd : ∀ i s t, f i s = .ok (.done t) → MetaOk s.image → MetaOk t.image) :
+    MetaOk out.image :=
+  forIn_except_preserves (List.range n) f (fun s : ParsedIFD => MetaOk s.image) hy hd init hin out h
+
+set_option backward.split false
+set_option linter.unusedSimpArgs false
+set_option maxHeartbeats 1000000
+/-- A `parseIFD` result's image satisfies the fixed-capacity bundle (its entry
+loop preserves `MetaOk` from `{}`, and the exif/segment tail reuses it). -/
+theorem parseIFD_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
+    (h : parseIFD doc off ifdIndex = .ok st) : MetaOk st.image := by
+  unfold parseIFD at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try (dsimp only []))
+  all_goals (first
+    | (refine metaOk_setSegs ?_ ?_ ?_ ?_
+       first | (refine parseExifInto_preserves_metaOk (by assumption) ?_) | skip
+       refine forIn_metaOk_gen (by assumption) metaOk_default ?_ ?_)
+    | (first | (refine parseExifInto_preserves_metaOk (by assumption) ?_) | skip
+       refine forIn_metaOk_gen (by assumption) metaOk_default ?_ ?_))
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        first | (cases hstep; exact hb) | (cases hstep)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          first | (cases hstep; exact applyEntry_preserves_metaOk ho hb) | (cases hstep)
+
+/-! ## Segment preservation helpers (P3.4) -/
+
+/-- `applyDngTag` never touches `image.segments`. -/
+theorem applyDngTag_segments {doc : Document} {ifdIndex : UInt32} {img out : ImageInfo} {e : Entry}
+    (h : applyDngTag doc ifdIndex img e = .ok out) : out.segments = img.segments := by
+  unfold applyDngTag at h
+  all_goals (try (split at h))
+  all_goals (try (dsimp only at h))
+  all_goals (try (split at h))
+  all_goals (try (dsimp only at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try rfl)
+
+/-- `applyEntry` never touches `image.segments`. -/
+theorem applyEntry_segments {doc : Document} {ifdIndex : UInt32} {st st' : ParsedIFD} {e : Entry}
+    (h : applyEntry doc ifdIndex st e = .ok st') :
+    st'.image.segments = st.image.segments := by
+  unfold applyEntry at h
+  split at h
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [bind, Except.bind] at h; split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (dsimp only []))
+  all_goals (try rfl)
+  all_goals (try (exact applyDngTag_segments (by assumption)))
+
+end Dng

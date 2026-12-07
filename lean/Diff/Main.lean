@@ -41,9 +41,6 @@ def checkImage (path : String) (doc : Document) (idx : Nat) : IO Bool := do
     let spp := img.samplesPerPixel.toNat
     let bps := outBytesFor img.bitsPerSampleDecoded.toNat * 8
     let mut ok := true
-    let fail := fun (msg : String) => do
-      IO.eprintln msg
-      return false
     if w != c.width.toNat || ht != c.height.toNat ||
         spp != c.spp.toNat || bps != c.bps.toNat then
       IO.eprintln s!"[geometry] {path} image {idx}: lean {w}x{ht} spp={spp} bps={bps}, c {c.width}x{c.height} spp={c.spp} bps={c.bps}"

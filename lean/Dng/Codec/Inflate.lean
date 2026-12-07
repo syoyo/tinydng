@@ -47,6 +47,7 @@ def IBit.raw (r : IBit) (n : Nat) : Option (ByteArray × IBit) :=
 
 structure HCode where
   tab : Array (Nat × Nat × Nat) -- (length, code, symbol)
+  deriving Inhabited
 
 def HCode.lookup (h : HCode) (len code : Nat) : Option Nat :=
   let rec go (i fuel : Nat) : Option Nat :=
@@ -119,40 +120,49 @@ def copyMatch (out : Array UInt8) (dist len cap : Nat) : Option (Array UInt8) :=
       | k + 1 => go k (out.push (out[out.size - dist]!))
     go len out
 
+/-- One step of the fixed/dynamic Huffman block loop.  The recursive call is
+passed explicitly so the step can be proved correct independently of the
+induction over `fuel`. -/
+def inflateCodesStep (r : IBit) (litH distH : HCode) (out : Array UInt8)
+    (cap : Nat) (recur : IBit → Array UInt8 → Option (Array UInt8 × IBit)) :
+    Option (Array UInt8 × IBit) :=
+  match litH.decode r with
+  | none => none
+  | some (sym, r) =>
+    if sym < 256 then
+      if out.size + 1 > cap then none
+      else recur r (out.push (UInt8.ofNat sym))
+    else if sym == 256 then some (out, r)
+    else if sym ≥ 257 ∧ sym ≤ 285 then
+      let li := sym - 257
+      match r.bits (lenExtra[li]!) with
+      | none => none
+      | some (ev, r) =>
+        let len := lenBase[li]! + ev
+        match distH.decode r with
+        | none => none
+        | some (dsym, r) =>
+          if dsym ≥ 30 then none
+          else
+            match r.bits (distExtra[dsym]!) with
+            | none => none
+            | some (dv, r) =>
+              let dist := distBase[dsym]! + dv
+              match copyMatch out dist len cap with
+              | none => none
+              | some out => recur r out
+    else none
+
 def inflateCodes (r : IBit) (litH distH : HCode) (out : Array UInt8)
     (cap fuel : Nat) : Option (Array UInt8 × IBit) :=
   match fuel with
   | 0 => none
   | fuel + 1 =>
-    match litH.decode r with
-    | none => none
-    | some (sym, r) =>
-      if sym < 256 then
-        if out.size + 1 > cap then none
-        else inflateCodes r litH distH (out.push (UInt8.ofNat sym)) cap fuel
-      else if sym == 256 then some (out, r)
-      else if sym ≥ 257 && sym ≤ 285 then
-        let li := sym - 257
-        match r.bits (lenExtra[li]!) with
-        | none => none
-        | some (ev, r) =>
-          let len := lenBase[li]! + ev
-          match distH.decode r with
-          | none => none
-          | some (dsym, r) =>
-            if dsym ≥ 30 then none
-            else
-              match r.bits (distExtra[dsym]!) with
-              | none => none
-              | some (dv, r) =>
-                let dist := distBase[dsym]! + dv
-                match copyMatch out dist len cap with
-                | none => none
-                | some out => inflateCodes r litH distH out cap fuel
-      else none
+    inflateCodesStep r litH distH out cap
+      (fun r out => inflateCodes r litH distH out cap fuel)
 
-def decodeDynamic (r : IBit) (cap fuel : Nat)
-    : Option (Array UInt8 × IBit) :=
+def decodeDynamicHeader (r : IBit) (cap fuel : Nat)
+    : Option (HCode × HCode × IBit) :=
   match r.bits 5 with
   | none => none
   | some (hlit, r) =>
@@ -238,9 +248,14 @@ def decodeDynamic (r : IBit) (cap fuel : Nat)
               let litLens := lens.extract 0 nlit
               let distLens := lens.extract nlit total
               match buildH litLens, buildH distLens with
-              | some litH, some distH =>
-                inflateCodes r litH distH #[] cap fuel
+              | some litH, some distH => some (litH, distH, r)
               | _, _ => none
+
+def decodeDynamic (r : IBit) (cap fuel : Nat)
+    : Option (Array UInt8 × IBit) :=
+  match decodeDynamicHeader r cap fuel with
+  | none => none
+  | some (litH, distH, r) => inflateCodes r litH distH #[] cap fuel
 
 def decodeStored (r : IBit) (out : Array UInt8) (cap _fuel : Nat)
     : Option (Array UInt8 × IBit) :=
@@ -260,42 +275,48 @@ def decodeStored (r : IBit) (out : Array UInt8) (cap _fuel : Nat)
           let out := bytes.foldl (fun a b => a.push b) out
           some (out, r)
 
+def fixedLitH : HCode :=
+  match buildH ((List.range 288).toArray.map (fun i =>
+    if i ≤ 143 then 8 else if i ≤ 255 then 9 else if i ≤ 279 then 7 else 8)) with
+  | some h => h
+  | none => { tab := #[] }
+
+def fixedDistH : HCode :=
+  match buildH (Array.replicate 32 5) with
+  | some h => h
+  | none => { tab := #[] }
+
+def decodeBlocksStep (r : IBit) (out : Array UInt8) (cap fuel : Nat)
+    (recur : IBit → Array UInt8 → Option (Array UInt8)) : Option (Array UInt8) :=
+  match r.bits 1 with
+  | none => none
+  | some (bfinal, r) =>
+    match r.bits 2 with
+    | none => none
+    | some (btype, r) =>
+      if btype == 0 then
+        match decodeStored r out cap fuel with
+        | none => none
+        | some (out, r) =>
+          if bfinal == 1 then some out else recur r out
+      else if btype == 1 then
+        match inflateCodes r fixedLitH fixedDistH out cap fuel with
+        | none => none
+        | some (out, r) =>
+          if bfinal == 1 then some out else recur r out
+      else if btype == 2 then
+        match decodeDynamic r cap fuel with
+        | none => none
+        | some (out, r) =>
+          if bfinal == 1 then some out else recur r out
+      else none
+
 def decodeBlocks (r : IBit) (out : Array UInt8) (cap fuel : Nat)
     : Option (Array UInt8) :=
   match fuel with
   | 0 => none
   | fuel + 1 =>
-    match r.bits 1 with
-    | none => none
-    | some (bfinal, r) =>
-      match r.bits 2 with
-      | none => none
-      | some (btype, r) =>
-        if btype == 0 then
-          match decodeStored r out cap fuel with
-          | none => none
-          | some (out, r) =>
-            if bfinal == 1 then some out else decodeBlocks r out cap fuel
-        else if btype == 1 then
-          let fixedLit : HCode :=
-            match buildH ((List.range 288).toArray.map (fun i =>
-              if i ≤ 143 then 8 else if i ≤ 255 then 9 else if i ≤ 279 then 7 else 8)) with
-            | some h => h
-            | none => { tab := #[] }
-          let fixedDist : HCode :=
-            match buildH (Array.replicate 32 5) with
-            | some h => h
-            | none => { tab := #[] }
-          match inflateCodes r fixedLit fixedDist out cap fuel with
-          | none => none
-          | some (out, r) =>
-            if bfinal == 1 then some out else decodeBlocks r out cap fuel
-        else if btype == 2 then
-          match decodeDynamic r cap fuel with
-          | none => none
-          | some (out, r) =>
-            if bfinal == 1 then some out else decodeBlocks r out cap fuel
-        else none
+    decodeBlocksStep r out cap fuel (fun r out => decodeBlocks r out cap fuel)
 
 def adler32 (bytes : ByteArray) : UInt32 :=
   let st := bytes.foldl (init := ((1 : UInt32), (0 : UInt32))) fun st b =>

@@ -18,7 +18,8 @@ lean_exe dngdiff where
 
 @[default_target]
 lean_exe dngunit where
-  root := `Tests.Unit
+  srcDir := "tests"
+  root := `Unit
 
 @[default_target]
 lean_exe dngfuzz where

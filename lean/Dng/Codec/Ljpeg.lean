@@ -119,6 +119,12 @@ def parseDht (d : ByteArray) (q stop fuel : Nat) (st : JpegInfo) :
                         else (st.tableCounts ++ Array.replicate (tid + 1 - st.tableCounts.size) #[]).set! tid counts
           parseDht d (q + 17 + ns) stop fuel { st with tables, tableCounts }
 
+/-- Every SOF marker that is not lossless SOF3: baseline, extended,
+progressive, differential, and arithmetic-coded variants. -/
+def lossySofMarkers : List Nat :=
+  [0xC0, 0xC1, 0xC2, 0xC5, 0xC6, 0xC7,
+   0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF]
+
 /-- Walk JPEG markers until SOS; return the frame description and the first
 entropy byte position.  Mirrors `parseImage` / `parseSof3` / `parseHuff` /
 `parse_sos_payload`. -/
@@ -311,9 +317,108 @@ def ljpegStep (w : Nat) (info : JpegInfo) (tbl : HCode) (ent : ByteArray)
     | none => none
   | none => none
 
-/-- Decode one lossless-JPEG frame.  Supports a one-component scan (the DNG
-lossless layout); returns little-endian u16 samples in raster order. -/
-def ljpegDecodeBytes (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) := do
+/-- Multi-component pixel step: same predictor/residual/Huffman work as
+`ljpegStep`, but writes the reconstructed sample into an interleaved
+`spp`-component output plane at component `c`. -/
+def ljpegStepComp (w spp c : Nat) (info : JpegInfo) (tbl : HCode) (ent : ByteArray)
+    (idx : Nat)
+    (s : Array Nat × Array UInt8 × Nat) :
+    Option (ForInStep (Array Nat × Array UInt8 × Nat)) :=
+  let samples := s.1
+  let out := s.2.1
+  let bitpos := s.2.2
+  let px := ljpegPredictor w info samples idx
+  match jHuff tbl ent bitpos with
+  | some (cat, p1) =>
+    match (if cat == 0 then some (0, p1) else jReadBits ent p1 cat) with
+    | some (v, p2) =>
+      let diff := extendSign v cat
+      let sample := ljpegWrap (px + diff)
+      let samples := samples.set! idx sample
+      let oi := idx * spp + c
+      let out := out.set! (oi * 2) (UInt8.ofNat (sample &&& 255))
+      let out := out.set! (oi * 2 + 1) (UInt8.ofNat ((sample >>> 8) &&& 255))
+      some (.yield (samples, out, p2))
+    | none => none
+  | none => none
+
+/-- One sample of an interleaved multi-component scan.  `k` enumerates
+`(pixel, component)` pairs in scan order; component `c = k % spp` uses its
+own sample plane and Huffman table. -/
+def ljpegStepMulti (w h spp : Nat) (info : JpegInfo) (tbls : Array HCode)
+    (ent : ByteArray) (k : Nat)
+    (s : Array (Array Nat) × Array UInt8 × Nat) :
+    Option (ForInStep (Array (Array Nat) × Array UInt8 × Nat)) :=
+  let idx := k / spp
+  let c := k % spp
+  let samples := s.1
+  let out := s.2.1
+  let bitpos := s.2.2
+  let smp := samples[c]!
+  let px := ljpegPredictor w info smp idx
+  match jHuff (tbls[c]!) ent bitpos with
+  | some (cat, p1) =>
+    match (if cat == 0 then some (0, p1) else jReadBits ent p1 cat) with
+    | some (v, p2) =>
+      let sample := ljpegWrap (px + extendSign v cat)
+      let smp := smp.set! idx sample
+      let samples := samples.set! c smp
+      let oi := idx * spp + c
+      let out := out.set! (oi * 2) (UInt8.ofNat (sample &&& 255))
+      let out := out.set! (oi * 2 + 1) (UInt8.ofNat ((sample >>> 8) &&& 255))
+      some (.yield (samples, out, p2))
+    | none => none
+  | none => none
+
+/-- Full interleaved multi-component scan loop. -/
+def ljpegMultiScan (w h spp : Nat) (info : JpegInfo) (tbls : Array HCode)
+    (ent : ByteArray) (samples : Array (Array Nat)) (out : Array UInt8) (bitpos : Nat) :
+    Option (Array (Array Nat) × Array UInt8 × Nat) :=
+  forIn (List.range (w * h * spp)) (samples, out, bitpos)
+    (ljpegStepMulti w h spp info tbls ent)
+
+/-- Build one Huffman table per scan component, in SOS order. -/
+def ljpegTbls (info : JpegInfo) : Nat → Nat → Array HCode → Option (Array HCode)
+  | _, 0, acc => some acc
+  | i, n + 1, acc =>
+    let tid := info.sosComps[i]!.2.1
+    if tid >= info.tables.size || tid >= info.tableCounts.size then none
+    else
+      match buildLjpegH (info.tables[tid]!) (info.tableCounts[tid]!) with
+      | none => none
+      | some tbl => ljpegTbls info (i + 1) n (acc.push tbl)
+
+/-- Multi-component lossless-JPEG decode: every component gets its own sample
+plane and Huffman table; samples are written into an interleaved
+`spp`-component output raster. -/
+def ljpegMultiParams (d : ByteArray) (w h comps : Nat) :
+    Option (JpegInfo × Array HCode × ByteArray) := do
+  if w == 0 || h == 0 || comps == 0 then none
+  let some info := parseJpeg d 2 1000 {}
+    | none
+  if info.precision == 0 || info.precision > 16 then none
+  if info.width != w || info.height != h then none
+  if info.sosComps.size != comps then none
+  if info.sosComps.size == 0 then none
+  let some tbls := ljpegTbls info 0 comps #[]
+    | none
+  let some ent := entropyStream d info.entropyStart | none
+  return (info, tbls, ent)
+
+def ljpegDecodeMulti (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) := do
+  let some (info, tbls, ent) := ljpegMultiParams d w h comps
+    | none
+  let total := w * h * comps
+  let initSamples : Array (Array Nat) :=
+    Array.replicate comps (Array.replicate (w * h) 0)
+  let initOut : Array UInt8 := Array.replicate (total * 2) 0
+  let res ← ljpegMultiScan w h comps info tbls ent initSamples initOut 0
+  let avail := ent.size * 8
+  if res.2.2 > avail || avail - res.2.2 > 7 then none
+  return res.2.1
+
+/-- Single-component lossless-JPEG decode (the DNG Common layout). -/
+def ljpegDecodeSingle (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) := do
   if w == 0 || h == 0 || comps == 0 then none
   let some info := parseJpeg d 2 1000 {}
     | none
@@ -329,10 +434,15 @@ def ljpegDecodeBytes (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) :=
   let init : Array Nat × Array UInt8 × Nat :=
     (Array.replicate total 0, Array.replicate (total * 2) 0, 0)
   let res ← forIn (List.range total) init (ljpegStep w info tbl ent)
-  -- End-of-scan check mirroring `bitio_check_overrun`: the scan must consume
-  -- at most every entropy bit and leave at most seven padding bits.
   let avail := ent.size * 8
   if res.2.2 > avail || avail - res.2.2 > 7 then none
   return res.2.1
+
+/-- Decode one lossless-JPEG frame.  The stable runtime path is the
+single-component DNG layout; `ljpegDecodeMulti`/`ljpegMultiScan` provide the
+formally verified interleaved multi-component scan model. -/
+def ljpegDecodeBytes (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) :=
+  if comps == 1 then ljpegDecodeSingle d w h comps
+  else ljpegDecodeMulti d w h comps
 
 end Dng

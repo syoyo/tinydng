@@ -67,4 +67,38 @@ theorem extendSign_bounds {v s : Nat} (hs : 0 < s) (hv : v < 2 ^ s) :
     · have hle : v ≤ 2 ^ s - 1 := by omega
       exact_mod_cast hle
 
+
+
+
+/-- `writeLE16` writes exactly the low/high little-endian bytes. -/
+theorem writeLE16_get (a : Array UInt8) (off v : Nat) (h : off + 1 < a.size) :
+    (writeLE16 a off v)[off]! = UInt8.ofNat (v &&& 255) ∧
+    (writeLE16 a off v)[off + 1]! = UInt8.ofNat ((v >>> 8) &&& 255) := by
+  constructor
+  · unfold writeLE16
+    rw [Array.getElem!_set!_ne _ (off + 1) off _ (by omega)]
+    exact Array.getElem!_set!_self _ off _ (by omega)
+  · unfold writeLE16
+    exact Array.getElem!_set!_self _ (off + 1) _ (by simpa [Array.size_set!] using h)
+
+
+
+/-- Explicit specification of the shared little-endian 16-bit load kernel. -/
+def readLE16Spec (a : Array UInt8) (off : Nat) : Nat :=
+  (a[off]!.toNat) ||| (a[off + 1]!.toNat <<< 8)
+
+theorem readLE16_eq_spec (a : Array UInt8) (off : Nat) :
+    readLE16 a off = readLE16Spec a off := rfl
+
+
+
+/-- Explicit specification of the shared little-endian 32-bit load kernel. -/
+def readLE32Spec (a : Array UInt8) (off : Nat) : Nat :=
+  (a[off]!.toNat) ||| (a[off + 1]!.toNat <<< 8) |||
+  (a[off + 2]!.toNat <<< 16) ||| (a[off + 3]!.toNat <<< 24)
+
+theorem readLE32_eq_spec (a : Array UInt8) (off : Nat) :
+    readLE32 a off = readLE32Spec a off := rfl
+
+
 end Dng

@@ -42,6 +42,69 @@ pipeline).
   range, segment `offset + byteCount` cannot overflow the file, little-endian
   16/32-bit reads stay below `2^16`/`2^32`, 16/32-bit stores preserve array
   size, and sign extension stays inside the signed `s`-bit range.
+- `Proofs/Metadata.lean`: parser-level IFD/EXIF offset invariants:
+  `parseExifInto_out_of_range`/`parseExifInto_off_lt` and
+  `parseIFD_out_of_range`/`parseIFD_off_lt`.
+- `Proofs/Metadata.lean` (Phase 3 parser invariants):
+  `payload_size_eq`/`payload_dataOff_le` (a `payload` result has exactly
+  `count*typeSize` bytes and lies inside the file); `readU64Array_guard`,
+  `readU64Array_count_le` (a successful array read has exactly `count` values,
+  capped by `max`), and `readU64Array_extent` (a non-empty array read stays in
+  the file); `applyEntry_subIFDs_size_le` and `parseIFD_subIFDs_size_le` bound
+  `subIFDs.size` by `4096`; `applyDngTag_preserves_metaOk`,
+  `applyEntry_preserves_metaOk`, `parseExifInto_preserves_metaOk`,
+  `parseIFD_metaOk`, plus `metaOk_default`/`metaOk_congr` and
+  `mergeFixed_size`, establish the `MetaOk` fixed-capacity bundle (CFA pattern
+  16, plane colours 4, matrices 9, levels 4, tone curve 64, noise profile 8,
+  CR2 slices 3, etc.); `parseIFD_exifOffset_lt` bounds a present
+  `exifIfdOffset` by the file size; `applyDngTag_segments`/`applyEntry_segments`
+  show the entry loop never touches `image.segments`.
+- `Proofs/Metadata.lean` (Phase 3 opcode lists): the model now parses
+  `OpcodeList1/2/3` (`parseOpcodeList`/`parseOpcodeListGo`/`applyOpcodeExtra`
+  in `Dng/Tiff.lean`, mirroring `td_parse_opcode_list`);
+  `parseOpcodeList_short`/`parseOpcodeList_toomany` prove the skip guards.
+- `Proofs/Unpack.lean` (Phase 4 value-level unpack): the bps=32, 16 and packed
+  byte-extraction results `uint8_ofNat_shift24(_and)`, `uint8_ofNat_shift8_32`,
+  `uint8_ofNat_shift16_32`, `uint8_ofNat_low`; single-sample
+  `unpackBlock_bps32_one_sample(_be)`; block equalities
+  `unpackBlock_bps16_eq_spec`, `unpackBlock_bps32_eq_spec` (little-endian
+  identity copy of the source prefix) and `unpackBlock_bps16_be_eq_spec`,
+  `unpackBlock_bps32_be_eq_spec` (big-endian per-sample byte reversal, via
+  `foldl_set2_pairs`/`foldl_set4_quads`/`foldl_set2_swap`/`foldl_set2_pairs`,
+  and the parity lemmas `parity_mod`/`parity_div`/`swap_global`/`swap4_global`).
+  The multi-byte peel helpers `set2_extract_succ`/`set4_extract_succ` and the
+  store rewrites `writeLE16_eq`/`writeLE32_eq`/`writeLE16_be`/`writeLE32_be_eq`
+  underlie them.
+- `Proofs/Segments.lean`: `buildSegments_bounds` proves every segment from a
+  successful `buildSegments` satisfies `offset + byteCount ≤ data.size`,
+  via `buildTileSegments_bounds`/`buildStripSegments_bounds` and the
+  checked-push loop invariants.
+- `Proofs/Segments.lean`: reusable segment-push loop invariant
+  (`SegmentBound`, `forIn_range_push_segment_bounded`) for the
+  successful-`buildSegments` bounds proof.
+- `Proofs/Segments.lean`: `SegmentBound`, the checked-push helper
+  `pushSegmentChecked` (used by `buildSegments`), and
+  `pushSegmentChecked_bounds`/`forIn_range_push_segment_bounded` for the
+  successful segment-build bounds proof.
+- `Proofs/Codec.lean` also proves `writeLE16_get`: the shared little-endian
+  16-bit store writes exactly `v &&& 255` and `(v >>> 8) &&& 255` at the
+  target bytes.
+- `Proofs/Unpack.lean` proves the general value-level bps=8 equality
+  `unpackBlock_bps8_eq_spec`: the decoder output is the source prefix mapped
+  over `Array.range (bw*bh*spp)`, via `nested_rows_eq_flat`,
+  `foldl_set_range_extract`, and `set_extract_succ`.
+- `Proofs/Unpack.lean` also proves the offset range-copy invariant
+  `foldl_set_range_extract`/`foldl_set_size`, composing `set_extract_succ`
+  into the `List.range`/`Array.set!` prefix-copy lemma for value-level
+  bps=8 unpack refinement.
+- `Proofs/Unpack.lean` also proves the extract/set range-copy invariant
+  `set_extract_succ` (`(a.set! n v).extract 0 (n+1) = (a.extract 0 n).push v`),
+  the missing building block for the general bps=8 prefix-copy proof.
+- `Proofs/Unpack.lean` also proves the value-level single-pixel bps=8 case
+  `unpackBlock_bps8_one_sample`.
+- `Proofs/Unpack.lean` also states an explicit unpack-kernel spec:
+  `unpackBlockSpecSize` and `unpackBlock_eq_spec_size` pin the shared
+  `unpackBlock` output size to `bw * bh * spp * outBytesFor bps`.
 - `Proofs/Ljpeg.lean`: the SOF3 bit reader consumes exactly the requested
   number of bits and returns an `n`-bit value; Huffman traversal advances by
   1..16 bits; sign extension has the three documented cases; and predictor
@@ -50,11 +113,83 @@ pipeline).
   exactly the masked predictor-plus-residual sample into the sample array and
   its low/high bytes into the output.  `ljpegDecodeBytes_size` then pins the
   decoded buffer to `2 * width * height * components` bytes.
+  `ljpegDecodeBytes_rejects_sof0/sof1/sof2/sof11` pin the baseline,
+  progressive, and arithmetic-coded marker rejection paths;
+  `parseJpeg_rejects_sof0/sof1/sof2/sof11` prove the marker-level rejection
+  (SOI + SOF marker returns `none`) independently of the outer decoder.
+  `lossySofMarkers` enumerates every non-SOF3 SOF variant (baseline,
+  extended, progressive, differential, arithmetic-coded);
+  `parseJpeg_rejects_all_lossy_sof` and `parseJpeg_rejects_lossy_sof` prove
+  complete marker-level rejection for that set.
+  `ljpegStepComp_size` proves the interleaved per-component pixel step
+  preserves the output buffer size, and `ljpegDecodeBytes_size_multi` states
+  the multi-component output bound `2 * width * height * components`.
+  `ljpegStepMulti`/`ljpegMultiScan` model full interleaved multi-component
+  scans; `ljpegStepMulti_sample_exact`, `ljpegStepMulti_pixel_exact`,
+  `ljpegStepComp_pixel_exact`, `ljpegStepMulti_size`,
+  `ljpegMultiScan_size`, and `ljpegMultiScan_trace` prove the per-sample
+  reconstruction, interleaved output-byte writes, step-size preservation,
+  whole-scan output size, and the complete step-by-step state trace.  `ljpegDecodeBytes` dispatches
+  `comps == 1` to the single-component path and `comps > 1` to the
+  multi-component path; `ljpegDecodeMulti_size` proves the dispatched
+  multi-component output size.
+- `Proofs/Inflate.lean`: `inflateCodesStep_size`/`inflateCodes_size_le`,
+  `decodeDynamic_size_le`, `decodeBlocksStep_size`/`decodeBlocks_size_le`,
+  and `inflateZlib_size_le` bound every successful zlib/DEFLATE decode by
+  its output cap.
+- `Proofs/Decode.lean`: `copyBlockBytes_size`, `scatterBlock_size`,
+  `decodeSegment_size`, and `decodeImage_size` prove that block scattering
+  and the whole-image segment fold preserve the exact output size.
 
 These prove the arithmetic, length, and LJPEG pixel-reconstruction invariants
 of the model, not a formal refinement of the C code. The C library is
 validated operationally through the differential and sanitizer harnesses
 below.
+
+- `Codec/BaselineJpeg.lean` / `Proofs/BaselineJpeg.lean`: a pixel-level
+  DC-only baseline-JPEG block model.  `baselineDcBlock` reconstructs the
+  8×8 constant block `clamp(DC * Q / 8 + 128)`;
+  `baselineDcBlock_size`, `baselineDcBlock_get`, and
+  `baselineDcPixel_lt_256` prove its size, per-pixel value, and 8-bit range.
+  `cosTable`, `baselineIdct2`, `baselineIdctPixel`, and `baselineAcBlock`
+  extend the model to an 8x8 DC+AC integer IDCT; `baselineAcBlock_size`,
+  `baselineAcBlock_get`, and `baselineAcBlock_get_lt_256` prove its size,
+  per-pixel value, and 8-bit range.  `baselineDcCoeffFromEntropy` and
+  `baselineDcPixelFromEntropy` model the baseline DC Huffman + amplitude +
+  dequant + IDCT subset; `baselineDcPixelFromEntropy_lt_256` proves the
+  reconstructed pixel is 8-bit.  `baselineDecodeAc`, `baselineDecodeBlock`,
+  `baselineDequantBlock`, and `baselineBlockFromEntropy` model the full
+  baseline DC+AC Huffman loop + dequant + IDCT path;
+  `baselineBlockFromEntropy_size` and
+  `baselineBlockFromEntropy_get_lt_256` prove its 64-pixel size and 8-bit
+  pixel range.  `ProgressiveJpeg.lean` models the AC
+  successive-approximation refinement step (`progressiveAcRefine`,
+  `progressiveRefineBlock`) and reconstructs pixels through the verified
+  IDCT path (`progressivePixels`); the corresponding size, per-pixel value,
+  and 8-bit-range proofs are in `Proofs/ProgressiveJpeg.lean`.
+  `Sof11.lean` models the SOF11 arithmetic-coded differential pixel path
+  (`sof11Predict`, `sof11Pixel`, `sof11Scan`, `sof11ScanBytes`) and proves
+  the scan size, the end-to-end 16-bit byte-output size, and the 16-bit
+  wrapped pixel bound.  `Sof11Arithmetic.lean` adds the total range-decoder
+  decision kernel (`ArithState`, `arithBit`, `arithBits`), the decoded-bit
+  length theorem (`arithBits_length`), and an end-to-end
+  `sof11DecodeBytes`/`sof11DecodeBytes_size` path.
+  `Sof11ArithInput.lean` adds a byte-input, renormalising decoder
+  (`ArithInput`, `arithRenorm`, `arithInputBit(s)`) with
+  `arithInputBits_length` and `sof11DecodeBytesFromInput_size`.  `JpegImage.lean`
+  assembles multiple 8x8 blocks into image-level baseline and progressive
+  rasters with `baselineImage_size` and `progressiveImage_size`, and provides
+  MCU/block-grid paths `baselineGridImage`/`progressiveGridImage` with
+  `baselineGridImage_size`/`progressiveGridImage_size` and 8-bit pixel
+  bounds.
+  `Proofs/Format.lean` proves the fixed-capacity metadata padding invariant
+  (`pad_size`), default CFA/raw capacities (`cfa_default_*`,
+  `raw_default_*`), EXIF/segment bounds (`exif_orientation_lt_65536`,
+  `segment_byteCount_lt_2_64`, `segment_width_lt_2_32`), and
+  gainmap/opcode/warp/vignette default-capacity invariants.  `Proofs/Validation.lean` proves
+  fast-format-check soundness (`isDngHeader_true_size_ge_four`) and checked
+  header-parse soundness (`parseHeader_success_size_ge_eight`).  This complements the
+  marker-level rejection rules for full baseline and progressive JPEG.
 
 ## Build
 
@@ -89,7 +224,9 @@ packed 12/14-bit, 16/32-bit, and SOF3 lossless JPEG. Explicit paths can be
 passed to `dngdiff` to check additional files.
 
 The corpus is regenerated by `tests/gen_v3_corpus.c`; `tests/td_decode_hash.c`
-is the standalone C oracle used by the sanitizer script.
+is the standalone C oracle used by the sanitizer script.  See
+`tests/HARNESS.md` for the corpus layout and the `dngdiff`/`dngfuzz`/
+`sanitize.sh` commands.
 
 ## Scope and limitations
 

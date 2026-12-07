@@ -67,4 +67,6 @@ theorem storedBytesFor_pos {bps : Nat} (h : 0 < bps) : 0 < storedBytesFor bps :=
     · subst h32; decide
   · exact hceil
 
+
+
 end Dng

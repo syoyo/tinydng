@@ -325,10 +325,14 @@ theorem ljpegLoop_samples_size (w : Nat) (info : JpegInfo) (tbl : HCode)
       exact (ljpegStep_not_done w info tbl ent idx b c hf).elim)
     init rfl r h
 
-theorem ljpegDecodeBytes_size (d : ByteArray) (w h comps : Nat)
-    {out : Array UInt8} (hd : ljpegDecodeBytes d w h comps = some out) :
+private theorem none_eq_some_false {α : Type} {a : α}
+    (h : (none : Option α) = some a) : False := by
+  cases h
+
+theorem ljpegDecodeSingle_size (d : ByteArray) (w h comps : Nat)
+    {out : Array UInt8} (hd : ljpegDecodeSingle d w h comps = some out) :
     out.size = w * h * comps * 2 := by
-  unfold ljpegDecodeBytes at hd
+  unfold ljpegDecodeSingle at hd
   split at hd <;> try simp at hd
   split at hd <;> try simp at hd
   rename_i i1 info i2 i3 tbl i4
@@ -422,5 +426,318 @@ theorem ljpegLoop_trace (w : Nat) (info : JpegInfo) (tbl : HCode)
   have := hstep i hi'
   have hr : (List.range total)[i]! = i := by simp [hi]
   simpa [hr] using this
+
+/-- Baseline / progressive / arithmetic SOF markers are not lossless SOF3:
+the model's `ljpegDecodeBytes` rejects a stream that starts with SOI + SOF0. -/
+theorem ljpegDecodeBytes_rejects_sof0 :
+    ljpegDecodeBytes (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x02]) 1 1 1 = none := by
+  decide
+
+
+theorem ljpegDecodeBytes_rejects_sof1 :
+    ljpegDecodeBytes (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC1, 0x00, 0x02]) 1 1 1 = none := by
+  decide
+
+theorem ljpegDecodeBytes_rejects_sof2 :
+    ljpegDecodeBytes (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x02]) 1 1 1 = none := by
+  decide
+
+theorem ljpegDecodeBytes_rejects_sof11 :
+    ljpegDecodeBytes (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xCB, 0x00, 0x02]) 1 1 1 = none := by
+  decide
+
+
+theorem ljpegStepComp_size (w spp c : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (idx : Nat) (s : Array Nat × Array UInt8 × Nat)
+    (s' : Array Nat × Array UInt8 × Nat)
+    (h : ljpegStepComp w spp c info tbl ent idx s = some (ForInStep.yield s')) :
+    s'.2.1.size = s.2.1.size := by
+  unfold ljpegStepComp at h
+  dsimp only at h
+  split at h <;> try simp at h
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · simp [hc] at h
+      cases h
+      simp
+    · simp [hc] at h
+      split at h <;> try simp at h
+      · cases h
+        simp
+
+theorem ljpegStepMulti_size (w h spp : Nat) (info : JpegInfo) (tbls : Array HCode)
+    (ent : ByteArray) (k : Nat) (s : Array (Array Nat) × Array UInt8 × Nat)
+    (s' : Array (Array Nat) × Array UInt8 × Nat)
+    (hs : ljpegStepMulti w h spp info tbls ent k s = some (ForInStep.yield s')) :
+    s'.2.1.size = s.2.1.size := by
+  unfold ljpegStepMulti at hs
+  dsimp only at hs
+  split at hs <;> try simp at hs
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · simp [hc] at hs
+      cases hs
+      simp
+    · simp [hc] at hs
+      split at hs <;> try simp at hs
+      · cases hs
+        simp
+
+theorem ljpegStepMulti_not_done (w h spp : Nat) (info : JpegInfo) (tbls : Array HCode)
+    (ent : ByteArray) (k : Nat) (s : Array (Array Nat) × Array UInt8 × Nat)
+    (s' : Array (Array Nat) × Array UInt8 × Nat)
+    (hs : ljpegStepMulti w h spp info tbls ent k s = some (ForInStep.done s')) : False := by
+  unfold ljpegStepMulti at hs
+  dsimp only at hs
+  split at hs <;> try simp at hs
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · simp [hc] at hs
+    · simp [hc] at hs
+      split at hs <;> try simp at hs
+
+theorem ljpegMultiScan_size (w h spp : Nat) (info : JpegInfo) (tbls : Array HCode)
+    (ent : ByteArray) (samples : Array (Array Nat)) (out : Array UInt8) (bitpos : Nat)
+    (r : Array (Array Nat) × Array UInt8 × Nat)
+    (hr : ljpegMultiScan w h spp info tbls ent samples out bitpos = some r) :
+    r.2.1.size = out.size := by
+  unfold ljpegMultiScan at hr
+  exact forIn_preserves _
+    (ljpegStepMulti w h spp info tbls ent)
+    (fun s => s.2.1.size = out.size)
+    (by intro a b c hb hP; rw [ljpegStepMulti_size w h spp info tbls ent a b c hb]; exact hP)
+    (by intro a b c hb hP; exact (ljpegStepMulti_not_done w h spp info tbls ent a b c hb).elim)
+    (samples, out, bitpos) rfl r hr
+
+
+/-- Per-component sample exactness: a successful interleaved step writes
+exactly the wrapped predictor-plus-residual value into component
+`k % spp` at pixel `k / spp`, and advances the entropy cursor to `p2`. -/
+theorem ljpegStepMulti_sample_exact (w h spp : Nat) (info : JpegInfo)
+    (tbls : Array HCode) (ent : ByteArray) (k : Nat)
+    (s s' : Array (Array Nat) × Array UInt8 × Nat)
+    (hs : ljpegStepMulti w h spp info tbls ent k s = some (ForInStep.yield s')) :
+    ∃ cat v p1 p2,
+      jHuff (tbls[k % spp]!) ent s.2.2 = some (cat, p1) ∧
+      (if cat = 0 then v = 0 ∧ p2 = p1
+       else jReadBits ent p1 cat = some (v, p2)) ∧
+      s'.1 = s.1.set! (k % spp)
+        ((s.1[k % spp]!).set! (k / spp)
+          (ljpegWrap (ljpegPredictor w info (s.1[k % spp]!) (k / spp) + extendSign v cat))) ∧
+      s'.2.2 = p2 := by
+  unfold ljpegStepMulti at hs
+  dsimp only at hs
+  split at hs
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · subst cat
+      simp at hs
+      refine ⟨0, 0, p1, p1, hp, ?_, ?_, ?_⟩
+      · simp
+      · cases hs
+        simp [Array.set!_eq_setIfInBounds]
+      · cases hs
+        rfl
+    · have hbeq : (cat == 0) = false := by simp [hc]
+      simp [hbeq] at hs
+      split at hs
+      · rename_i v p2 hr
+        refine ⟨cat, v, p1, p2, hp, ?_, ?_, ?_⟩
+        · simp [hc, hr]
+        · cases hs
+          simp [Array.set!_eq_setIfInBounds]
+        · cases hs
+          rfl
+      · simp at hs
+  · simp at hs
+
+
+/-- Marker-level rejection: `parseJpeg` returns `none` on SOI + SOF0. -/
+theorem parseJpeg_rejects_sof0 :
+    parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC0, 0x00, 0x02]) 0 1000 {} = none := by
+  decide
+
+theorem parseJpeg_rejects_sof1 :
+    parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC1, 0x00, 0x02]) 0 1000 {} = none := by
+  decide
+
+theorem parseJpeg_rejects_sof2 :
+    parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x02]) 0 1000 {} = none := by
+  decide
+
+theorem parseJpeg_rejects_sof11 :
+    parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xCB, 0x00, 0x02]) 0 1000 {} = none := by
+  decide
+
+
+theorem ljpegDecodeMulti_size (d : ByteArray) (w h comps : Nat)
+    {out : Array UInt8} (hd : ljpegDecodeMulti d w h comps = some out) :
+    out.size = w * h * comps * 2 := by
+  unfold ljpegDecodeMulti at hd
+  cases hp : ljpegMultiParams d w h comps with
+  | none => simp [hp] at hd
+  | some p =>
+    rcases p with ⟨info, tbls, ent⟩
+    simp only [hp] at hd
+    change (ljpegMultiScan w h comps info tbls ent
+        (Array.replicate comps (Array.replicate (w * h) 0))
+        (Array.replicate (w * h * comps * 2) 0) 0).bind
+      (fun res => if (decide (res.snd.snd > ent.size * 8) ||
+          decide (ent.size * 8 - res.snd.snd > 7)) = true then none else some res.snd.fst) = some out at hd
+    rw [Option.bind_eq_some_iff] at hd
+    obtain ⟨res, hms, hchk⟩ := hd
+    have hout : res.2.1 = out := by
+      split at hchk
+      · simp at hchk
+      · simp only [Option.some.injEq] at hchk
+        exact hchk
+    have hsize := ljpegMultiScan_size w h comps info tbls ent
+      (Array.replicate comps (Array.replicate (w * h) 0))
+      (Array.replicate (w * h * comps * 2) 0) 0 res hms
+    rw [← hout]
+    simpa using hsize
+
+theorem ljpegDecodeBytes_size (d : ByteArray) (w h comps : Nat)
+    {out : Array UInt8} (hd : ljpegDecodeBytes d w h comps = some out) :
+    out.size = w * h * comps * 2 := by
+  unfold ljpegDecodeBytes at hd
+  split at hd
+  · exact ljpegDecodeSingle_size d w h comps hd
+  · exact ljpegDecodeMulti_size d w h comps hd
+
+
+theorem parseJpeg_rejects_all_lossy_sof :
+    lossySofMarkers.all (fun m =>
+      (parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, UInt8.ofNat m, 0x00, 0x02])
+        0 1000 {}).isNone) = true := by
+  decide
+
+/-- Complete marker-level rejection for every lossy/progressive/arithmetic
+SOF variant: baseline, extended, progressive, differential, and SOF11. -/
+theorem parseJpeg_rejects_lossy_sof (m : Nat) (hm : m ∈ lossySofMarkers) :
+    parseJpeg (ByteArray.mk #[0xFF, 0xD8, 0xFF, UInt8.ofNat m, 0x00, 0x02])
+      0 1000 {} = none := by
+  have h := parseJpeg_rejects_all_lossy_sof
+  have hm' := (List.all_eq_true.mp h) m hm
+  simpa [Option.isNone_iff_eq_none] using hm'
+
+
+
+/-- Full pixel-step exactness for an interleaved multi-component scan:
+the successful step writes the reconstructed sample into component
+`k % spp` at pixel `k / spp`, writes its low/high bytes into the interleaved
+output at `(k / spp * spp + k % spp) * 2`, and advances the cursor. -/
+theorem ljpegStepMulti_pixel_exact (w h spp : Nat) (info : JpegInfo)
+    (tbls : Array HCode) (ent : ByteArray) (k : Nat)
+    (s s' : Array (Array Nat) × Array UInt8 × Nat)
+    (hs : ljpegStepMulti w h spp info tbls ent k s = some (ForInStep.yield s')) :
+    ∃ cat v p1 p2,
+      jHuff (tbls[k % spp]!) ent s.2.2 = some (cat, p1) ∧
+      (if cat = 0 then v = 0 ∧ p2 = p1
+       else jReadBits ent p1 cat = some (v, p2)) ∧
+      s' =
+        (s.1.set! (k % spp)
+            ((s.1[k % spp]!).set! (k / spp)
+              (ljpegWrap (ljpegPredictor w info (s.1[k % spp]!) (k / spp) + extendSign v cat))),
+          (s.2.1.set! (((k / spp) * spp + (k % spp)) * 2)
+                (UInt8.ofNat
+                  ((ljpegWrap (ljpegPredictor w info (s.1[k % spp]!) (k / spp) + extendSign v cat)) &&& 255))).set!
+            (((k / spp) * spp + (k % spp)) * 2 + 1)
+            (UInt8.ofNat
+              (((ljpegWrap (ljpegPredictor w info (s.1[k % spp]!) (k / spp) + extendSign v cat)) >>> 8) &&& 255)),
+          p2) := by
+  unfold ljpegStepMulti at hs
+  dsimp only at hs
+  split at hs
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · subst cat
+      simp at hs
+      refine ⟨0, 0, p1, p1, hp, ?_, ?_⟩
+      · simp
+      · cases hs
+        simp [Array.set!_eq_setIfInBounds]
+    · have hbeq : (cat == 0) = false := by simp [hc]
+      simp [hbeq] at hs
+      split at hs
+      · rename_i v p2 hr
+        refine ⟨cat, v, p1, p2, hp, ?_, ?_⟩
+        · simp [hc, hr]
+        · cases hs
+          simp [Array.set!_eq_setIfInBounds]
+      · simp at hs
+  · simp at hs
+
+
+/-- Per-component pixel exactness for the single-plane multi-component
+step: the sample is written at pixel `idx` of the component plane and its
+low/high bytes at the interleaved output position `(idx * spp + c) * 2`. -/
+theorem ljpegStepComp_pixel_exact (w spp c : Nat) (info : JpegInfo)
+    (tbl : HCode) (ent : ByteArray) (idx : Nat)
+    (s s' : Array Nat × Array UInt8 × Nat)
+    (hs : ljpegStepComp w spp c info tbl ent idx s = some (ForInStep.yield s')) :
+    ∃ cat v p1 p2,
+      jHuff tbl ent s.2.2 = some (cat, p1) ∧
+      (if cat = 0 then v = 0 ∧ p2 = p1
+       else jReadBits ent p1 cat = some (v, p2)) ∧
+      s' =
+        (s.1.set! idx
+            (ljpegWrap (ljpegPredictor w info s.1 idx + extendSign v cat)),
+          (s.2.1.set! ((idx * spp + c) * 2)
+                (UInt8.ofNat
+                  ((ljpegWrap (ljpegPredictor w info s.1 idx + extendSign v cat)) &&& 255))).set!
+            ((idx * spp + c) * 2 + 1)
+            (UInt8.ofNat
+              (((ljpegWrap (ljpegPredictor w info s.1 idx + extendSign v cat)) >>> 8) &&& 255)),
+          p2) := by
+  unfold ljpegStepComp at hs
+  dsimp only at hs
+  split at hs
+  · rename_i cat p1 hp
+    by_cases hc : cat = 0
+    · subst cat
+      simp at hs
+      refine ⟨0, 0, p1, p1, hp, ?_, ?_⟩
+      · simp
+      · cases hs
+        simp [Array.set!_eq_setIfInBounds]
+    · have hbeq : (cat == 0) = false := by simp [hc]
+      simp [hbeq] at hs
+      split at hs
+      · rename_i v p2 hr
+        refine ⟨cat, v, p1, p2, hp, ?_, ?_⟩
+        · simp [hc, hr]
+        · cases hs
+          simp [Array.set!_eq_setIfInBounds]
+      · simp at hs
+  · simp at hs
+
+
+/-- Whole-scan interleaved trace: `ljpegMultiScan` has one state per scan
+sample, starts at the initial planes/bit cursor, ends at the result, and each
+step is exactly `ljpegStepMulti` on consecutive states. -/
+theorem ljpegMultiScan_trace (w h spp : Nat) (info : JpegInfo)
+    (tbls : Array HCode) (ent : ByteArray)
+    (samples : Array (Array Nat)) (out : Array UInt8) (bitpos : Nat)
+    (r : Array (Array Nat) × Array UInt8 × Nat)
+    (hr : ljpegMultiScan w h spp info tbls ent samples out bitpos = some r) :
+    ∃ ss : List (Array (Array Nat) × Array UInt8 × Nat),
+      ss.length = w * h * spp + 1 ∧
+      ss.head? = some (samples, out, bitpos) ∧
+      ss.getLast? = some r ∧
+      ∀ i, i < w * h * spp →
+        ljpegStepMulti w h spp info tbls ent ((List.range (w * h * spp))[i]!) ss[i]! =
+          some (ForInStep.yield ss[i + 1]!) := by
+  unfold ljpegMultiScan at hr
+  have h := forIn_yield_trace (List.range (w * h * spp))
+    (samples, out, bitpos) r (ljpegStepMulti w h spp info tbls ent) hr
+    (by intro a b c hd
+        exact ljpegStepMulti_not_done w h spp info tbls ent a b c hd)
+  obtain ⟨ss, hlen, hhead, hlast, hstep⟩ := h
+  refine ⟨ss, ?_, hhead, hlast, ?_⟩
+  · simpa using hlen
+  · intro i hi
+    exact hstep i (by simpa using hi)
+
 
 end Dng

@@ -19,7 +19,7 @@ geometry and metadata are still validated by the differential harness.
 namespace Dng
 
 def decodeFail (status : Status) (message : String) : Except Error α :=
-  throw { status := status, stage := .decode, message := message }
+  .error { status := status, stage := .decode, message := message }
 
 def compressionName : UInt16 → String
   | 1 => "none"
@@ -83,6 +83,78 @@ def decodeBlockStored (doc : Document) (img : ImageInfo) (seg : Segment)
       else pure (unpredictFP out bw bh spp bytes)
     else pure out
 
+/-- Copy `ob` bytes from `block[srcOff..]` into `out` at `dstOff`. -/
+def copyBlockBytes (out block : Array UInt8) (dstOff srcOff ob : Nat) : Array UInt8 :=
+  (List.range ob).foldl
+    (fun out b => out.set! (dstOff + b) block[srcOff + b]!) out
+
+/-- Scatter one decoded block with an explicit plane selector. -/
+def scatterBlockWith (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw bh spp effSpp ob w h : Nat) : Array UInt8 :=
+  (List.range bh).foldl (fun out dy =>
+    (List.range bw).foldl (fun out dx =>
+      let x := seg.x.toNat + dx
+      let y := seg.y.toNat + dy
+      if x < w && y < h then
+        (List.range effSpp).foldl (fun out c =>
+          let srcOff := ((dy * bw + dx) * effSpp + c) * ob
+          if srcOff + ob <= block.size then
+            let dstSample := (y * w + x) * spp + planeSel c
+            let dstOff := dstSample * ob
+            copyBlockBytes out block dstOff srcOff ob
+          else out) out
+      else out) out) out
+
+/-- Scatter one decoded block into the output image. -/
+def scatterBlock (out block : Array UInt8) (seg : Segment)
+    (bw bh spp effSpp ob w h : Nat) (planar : Bool) : Array UInt8 :=
+  if planar then
+    scatterBlockWith (fun _ => seg.plane.toNat) out block seg bw bh spp effSpp ob w h
+  else
+    scatterBlockWith (fun c => c) out block seg bw bh spp effSpp ob w h
+
+def foldlMError {α β : Type} (f : β → α → Except Error β) : List α → β → Except Error β
+  | [], b => .ok b
+  | x :: xs, b => f b x >>= fun b' => foldlMError f xs b'
+
+def decodeBlock (doc : Document) (img : ImageInfo) (seg : Segment)
+    (bw bh effSpp : Nat) : Except Error (Array UInt8) := do
+  let blk ←
+    if img.compression == 7 && img.bitsPerSample.toNat > 8 then
+      if effSpp != 1 then
+        decodeFail .unsupported "LJPEG with multiple components unsupported"
+      else
+        let raw ← segmentInput doc seg seg.byteCount.toNat
+        match ljpegDecodeBytes raw bw bh effSpp with
+        | some lj => pure lj
+        | none => decodeFail .decode "lossless JPEG decode failed"
+    else
+      decodeBlockStored doc img seg bw bh effSpp
+  if blk.size != bw * bh * effSpp * outBytesFor img.bitsPerSample.toNat then
+    decodeFail .internal "decoded block size mismatch"
+  else
+    pure blk
+
+def decodeSegment (doc : Document) (img : ImageInfo) (out : Array UInt8)
+    (seg : Segment) : Except Error (Array UInt8) := do
+  let w := img.width.toNat
+  let h := img.height.toNat
+  let spp := img.samplesPerPixel.toNat
+  let bps := img.bitsPerSample.toNat
+  let ob := outBytesFor bps
+  let planar := img.planarConfiguration == 2 && spp > 1
+  let effSpp := if planar then 1 else spp
+  let bw := seg.w.toNat
+  let bh := seg.h.toNat
+  if bw == 0 || bh == 0 then
+    pure out
+  else
+    if seg.plane.toNat >= spp then
+      decodeFail .bounds "segment plane out of range"
+    else
+      let block ← decodeBlock doc img seg bw bh effSpp
+      pure (scatterBlock out block seg bw bh spp effSpp ob w h planar)
+
 def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) := do
   let w := img.width.toNat
   let h := img.height.toNat
@@ -97,40 +169,7 @@ def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) 
   if w * h > (1 <<< 30) then
     decodeFail .bounds "image too large"
   let ob := outBytesFor bps
-  let planar := img.planarConfiguration == 2 && spp > 1
-  let effSpp := if planar then 1 else spp
-  let mut out : Array UInt8 := Array.replicate (w * h * spp * ob) 0
-  for seg in img.segments do
-    let bw := seg.w.toNat
-    let bh := seg.h.toNat
-    if bw == 0 || bh == 0 then continue
-    if seg.plane.toNat >= spp then
-      decodeFail .bounds "segment plane out of range"
-    let block ← if img.compression == 7 && bps > 8 then
-      if effSpp != 1 then
-        decodeFail .unsupported "LJPEG with multiple components unsupported"
-      else
-        let raw ← segmentInput doc seg seg.byteCount.toNat
-        match ljpegDecodeBytes raw bw bh effSpp with
-        | some lj => pure lj
-        | none => decodeFail .decode "lossless JPEG decode failed"
-    else
-      decodeBlockStored doc img seg bw bh effSpp
-    if block.size != bw * bh * effSpp * ob then
-      decodeFail .internal "decoded block size mismatch"
-    for dy in List.range bh do
-      for dx in List.range bw do
-        let x := seg.x.toNat + dx
-        let y := seg.y.toNat + dy
-        if x < w && y < h then
-          for c in List.range effSpp do
-            let dstSample :=
-              (y * w + x) * spp + (if planar then seg.plane.toNat else c)
-            let srcOff := ((dy * bw + dx) * effSpp + c) * ob
-            let dstOff := dstSample * ob
-            if dstOff + ob <= out.size && srcOff + ob <= block.size then
-              for b in List.range ob do
-                out := out.set! (dstOff + b) block[srcOff + b]!
-  return out
+  let out : Array UInt8 := Array.replicate (w * h * spp * ob) 0
+  foldlMError (decodeSegment doc img) img.segments.toList out
 
 end Dng

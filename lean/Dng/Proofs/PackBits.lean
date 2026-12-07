@@ -13,14 +13,88 @@ theorem foldl_push_const_size (l : List Nat) (out : Array UInt8) (v : UInt8) :
   induction l generalizing out with
   | nil => simp
   | cons x xs ih =>
-    simp [List.foldl_cons, ih, Array.size_push]
+    simp [List.foldl_cons]
 
 theorem foldl_push_get_size (l : List Nat) (out : Array UInt8) (input : ByteArray) (ip1 : Nat) :
     (l.foldl (fun out k => out.push (input.get! (ip1 + k))) out).size = out.size + l.length := by
   induction l generalizing out with
   | nil => simp
   | cons x xs ih =>
-    simp [List.foldl_cons, ih, Array.size_push]
+    simp [List.foldl_cons]
+
+/-- Every successful PackBits step preserves `out.size ≤ outCap` and grows `out` monotonically. -/
+theorem packbitsDecodeGo_size_le (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel ip : Nat) (out out' : Array UInt8),
+      out.size ≤ outCap →
+      packbitsDecodeGo input outCap fuel ip out = some out' →
+      out.size ≤ out'.size ∧ out'.size ≤ outCap := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip out out' hcap h
+    simp [packbitsDecodeGo] at h
+    subst h
+    exact ⟨Nat.le_refl _, hcap⟩
+  | succ f ih =>
+    intro ip out out' hcap h
+    unfold packbitsDecodeGo at h
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceDIte] at h
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte] at h
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            have hle_cap : out.size + ((((input.get! ip).toNat : Int) - 256).toNat + 1) ≤ outCap := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard; omega
+            have hsz1 : ((List.range ((((input.get! ip).toNat : Int) - 256).toNat + 1)).foldl
+                (fun out k => out.push (input.get! (ip + 1 + k))) out).size =
+                out.size + ((((input.get! ip).toNat : Int) - 256).toNat + 1) := by
+              rw [foldl_push_get_size, List.length_range]
+            have ⟨hmono, hres⟩ := ih _ _ out' (by omega) h
+            exact ⟨by omega, hres⟩
+        · simp only [hn, ↓reduceIte] at h
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte] at h
+            exact ih _ out out' hcap h
+          · simp only [hnoop, Bool.false_eq_true, ↓reduceIte] at h
+            split at h
+            · contradiction
+            · rename_i hguard
+              have hle_cap : out.size + (1 - (((input.get! ip).toNat : Int) - 256)).toNat ≤ outCap := by
+                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard; omega
+              have hsz1 : ((List.range (1 - (((input.get! ip).toNat : Int) - 256)).toNat).foldl
+                  (fun out _ => out.push (input.get! (ip + 1))) out).size =
+                  out.size + (1 - (((input.get! ip).toNat : Int) - 256)).toNat := by
+                rw [foldl_push_const_size, List.length_range]
+              have ⟨hmono, hres⟩ := ih _ _ out' (by omega) h
+              exact ⟨by omega, hres⟩
+      · simp only [h128, ↓reduceIte, Int.sub_zero] at h
+        by_cases hn : ((input.get! ip).toNat : Int) ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            have hle_cap : out.size + (((input.get! ip).toNat : Int).toNat + 1) ≤ outCap := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard; omega
+            have hsz1 : ((List.range (((input.get! ip).toNat : Int).toNat + 1)).foldl
+                (fun out k => out.push (input.get! (ip + 1 + k))) out).size =
+                out.size + (((input.get! ip).toNat : Int).toNat + 1) := by
+              rw [foldl_push_get_size, List.length_range]
+            have ⟨hmono, hres⟩ := ih _ _ out' (by omega) h
+            exact ⟨by omega, hres⟩
+        · exact absurd (Int.natCast_nonneg _) hn
+    · simp only [hip, ↓reduceDIte, Option.some.injEq] at h
+      subst h
+      exact ⟨Nat.le_refl _, hcap⟩
+
+/-- `packbitsDecode` never produces more than `outCap` bytes. -/
+theorem packbitsDecode_size_le {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    out.size ≤ outCap := by
+  exact (packbitsDecodeGo_size_le input outCap (input.size + 1) 0 #[] out (Nat.zero_le _) h).2
 
 end Dng
 

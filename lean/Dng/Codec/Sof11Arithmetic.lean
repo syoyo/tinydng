@@ -1,0 +1,123 @@
+import Dng.Basic
+import Dng.Codec.Sof11
+
+/-!
+# SOF11 arithmetic-coder decision kernel
+
+A small, total range-decoder kernel used by the SOF11 formalization: the
+state carries the current `range` and `code`; a probability `p` splits the
+range and selects one bit.  This models the arithmetic entropy decisions
+without committing to a particular renormalisation schedule.
+-/
+
+namespace Dng
+
+structure ArithState where
+  range : Nat := 4096
+  code : Nat := 0
+  deriving Inhabited, Repr
+
+/-- One binary arithmetic decision.  `p` is out of 4096. -/
+def arithBit (p : Nat) (st : ArithState) : Option (Bool × ArithState) :=
+  if st.range == 0 || 4096 < p then none
+  else
+    let split := st.range * p / 4096
+    if st.code < split then
+      some (false, { range := split, code := st.code })
+    else
+      some (true, { range := st.range - split, code := st.code - split })
+
+/-- Decode a list of binary arithmetic decisions. -/
+def arithBits : List Nat → ArithState → Option (List Bool × ArithState)
+  | [], st => some ([], st)
+  | p :: ps, st =>
+    match arithBit p st with
+    | none => none
+    | some (b, st') =>
+      match arithBits ps st' with
+      | none => none
+      | some (bs, st'') => some (b :: bs, st'')
+
+
+
+/-- A single arithmetic decision never increases the current range. -/
+theorem arithBit_range_le (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) :
+    st'.range ≤ st.range := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    simp only [Bool.or_eq_true, beq_iff_eq, not_or] at hguard
+    obtain ⟨_hrange, hp⟩ := hguard
+    split at h
+    · cases h
+      have hp' : p ≤ 4096 := by
+        have h : ¬ 4096 < p := by simpa using hp
+        exact Nat.le_of_not_lt h
+      calc
+        st.range * p / 4096 ≤ st.range * 4096 / 4096 :=
+          Nat.div_le_div_right (Nat.mul_le_mul_left _ hp')
+        _ = st.range := by simp
+    · cases h
+      exact Nat.sub_le _ _
+
+
+
+/-- A decoded arithmetic bit stream has exactly one bit per probability. -/
+theorem arithBits_length (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') → bs.length = ps.length := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    rfl
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        simp [ih st1 bs1 st2 hr]
+
+
+
+/-- Map arithmetic bits to signed differential symbols. -/
+def bitsToDiffs (bs : List Bool) : Array Int :=
+  bs.toArray.map (fun b => if b then 1 else -1)
+
+@[simp] theorem bitsToDiffs_size (bs : List Bool) :
+    (bitsToDiffs bs).size = bs.length := by
+  simp [bitsToDiffs]
+
+/-- End-to-end SOF11 arithmetic path: probability stream -> bits ->
+differentials -> predictor/scan -> little-endian pixel bytes. -/
+def sof11DecodeBytes (w : Nat) (ps : List Nat) (st : ArithState) :
+    Option (Array UInt8 × ArithState) := do
+  let (bs, st') ← arithBits ps st
+  pure (sof11ScanBytes w (bitsToDiffs bs), st')
+
+theorem sof11DecodeBytes_size (w : Nat) (ps : List Nat) (st : ArithState)
+    {out : Array UInt8} {st' : ArithState}
+    (h : sof11DecodeBytes w ps st = some (out, st')) :
+    out.size = 2 * ps.length := by
+  unfold sof11DecodeBytes at h
+  cases hb : arithBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨rfl, rfl⟩
+    rw [sof11ScanBytes_size, bitsToDiffs_size,
+      arithBits_length ps st bs st1 hb]
+
+
+end Dng

@@ -286,6 +286,97 @@ def ratPair (e : Entry) (doc : Document) : Option (Int32 × Int32) :=
     | none => none
   else none
 
+/-! ## Opcode lists (gainmap / warp / vignette) -/
+
+/-- Maximum number of opcodes accepted in one list (`TD_MAX_OPCODES`). -/
+def maxOpcodes : Nat := 64
+/-- Maximum gain-map item count (`TD_MAX_GAINMAP_ITEMS`). -/
+def maxGainmapItems : Nat := 4 * 1024 * 1024
+
+/-- Big-endian `f32` read from `off` (opcode data is always big-endian). -/
+def readF32BE (p : ByteArray) (off : Nat) : Float :=
+  Float32.ofBits (decU32 true p off) |>.toFloat
+/-- Big-endian `f64` read from `off`. -/
+def readF64BE (p : ByteArray) (off : Nat) : Float :=
+  Float.ofBits (decU64 true p off)
+
+/-- Handle the typed payload of a single opcode (warp/vignette/gainmap),
+appending to the corresponding array.  Only touches `warps`/`vignettes`/
+`gainmaps`, never `opcodes`. -/
+def applyOpcodeExtra (p : ByteArray) (listIndex : UInt32) (id : UInt32)
+    (off nbytes : Nat) (acc : ImageInfo) : ImageInfo :=
+  if id == 1 then
+    let n := (decU32 true p off).toNat
+    if 1 ≤ n ∧ n ≤ 4 ∧ 4 + n * 48 + 16 ≤ nbytes then
+      let coeff := mergeFixed #[] ((Array.range (6 * n)).map (fun k => readF64BE p (off + 4 + k * 8))) 24 0
+      let c0 := readF64BE p (off + 4 + 6 * n * 8)
+      let c1 := readF64BE p (off + 4 + 6 * n * 8 + 8)
+      let w : Warp := { list := listIndex, planeCount := n.toUInt32, coeff, center := #[c0, c1] }
+      { acc with raw := { acc.raw with warps := acc.raw.warps.push w } }
+    else acc
+  else if id == 3 then
+    if 56 ≤ nbytes then
+      let k := (Array.range 5).map (fun j => readF64BE p (off + j * 8))
+      let c0 := readF64BE p (off + 40)
+      let c1 := readF64BE p (off + 48)
+      let vg : Vignette := { list := listIndex, k, center := #[c0, c1] }
+      { acc with raw := { acc.raw with vignettes := acc.raw.vignettes.push vg } }
+    else acc
+  else if id == 9 then
+    if 76 ≤ nbytes then
+      let u : Array UInt32 := (Array.range 10).map (fun j => decU32 true p (off + j * 4))
+      let d : Array Float := (Array.range 4).map (fun j => readF64BE p (off + 40 + j * 8))
+      let mapPlanes := (decU32 true p (off + 72)).toNat
+      let numItems := u[8]!.toNat * u[9]!.toNat * mapPlanes
+      if 0 < numItems ∧ numItems ≤ maxGainmapItems ∧ numItems * 4 ≤ nbytes - 76 then
+        let pixels := p.extract (off + 76) (off + 76 + numItems * 4)
+        let gm : Gainmap :=
+          { list := listIndex, top := u[0]!, left := u[1]!, bottom := u[2]!,
+            right := u[3]!, plane := u[4]!, planes := u[5]!, rowPitch := u[6]!,
+            colPitch := u[7]!, mapPointsV := u[8]!, mapPointsH := u[9]!,
+            mapPlanes := mapPlanes.toUInt32,
+            mapSpacingV := d[0]!, mapSpacingH := d[1]!,
+            mapOriginV := d[2]!, mapOriginH := d[3]!,
+            pixels, pixelCount := numItems }
+        { acc with raw := { acc.raw with gainmaps := acc.raw.gainmaps.push gm } }
+      else acc
+    else acc
+  else acc
+
+/-- One step of opcode parsing (recursive worker for `parseOpcodeList`). -/
+def parseOpcodeListGo (p : ByteArray) (listIndex : UInt32) (numOpcodes : Nat)
+    (i pos : Nat) (acc : ImageInfo) : ImageInfo :=
+  if i ≥ numOpcodes then acc
+  else if pos + 16 > p.size then acc
+  else
+    let off := pos + 16
+    let nbytes := (decU32 true p (pos + 12)).toNat
+    if nbytes > p.size || off + nbytes > p.size then acc
+    else
+      let op : Opcode :=
+        { list := listIndex, id := decU32 true p pos,
+          version := decU32 true p (pos + 4),
+          flags := decU32 true p (pos + 8),
+          params := p.extract off (off + nbytes) }
+      let acc := { acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push op } }
+      let acc := applyOpcodeExtra p listIndex op.id off nbytes acc
+      parseOpcodeListGo p listIndex numOpcodes (i + 1) (off + nbytes) acc
+termination_by numOpcodes - i
+decreasing_by omega
+
+/-- Parse a DNG opcode list (an `OpcodeList1/2/3` payload) into `img`, mirroring
+`td_parse_opcode_list` in `tinydng_dng.c`.  This is a best-effort parser: a
+malformed list aborts parsing at the failure point and returns the opcodes/
+gainmaps/warps/vignettes accumulated so far, exactly as the C does. -/
+def parseOpcodeList (listIndex : UInt32) (payload : ByteArray)
+    (img : ImageInfo) : ImageInfo :=
+  let p := payload
+  if p.size < 4 then img
+  else
+    let numOpcodes := (decU32 true p 0).toNat
+    if numOpcodes > maxOpcodes then img
+    else parseOpcodeListGo p listIndex numOpcodes 0 4 img
+
 /-- Apply a metadata tag.  Unknown tags are benign (the C parser ignores
 them), which is what makes the reader forward compatible. -/
 def applyDngTag (doc : Document) (_ifdIndex : UInt32) (img : ImageInfo)

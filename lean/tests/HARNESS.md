@@ -1,0 +1,39 @@
+# Differential and fuzz harness
+
+`dngdiff`, `dngfuzz`, and the sanitizer script all run from the `lean/`
+package directory.
+
+## Corpus
+
+The corpus lives under `tests/corpus/` (ignored by Git):
+
+- `tests/corpus/colorchart.dng`
+- `tests/corpus/tests_data/*.tiff`
+- `tests/corpus/generated/seed_*.tif[f]`
+
+`tests/gen_v3_corpus.c` generates the `generated/seed_*` fixtures.  The
+`tests_data` fixtures are the small TIFFs used by the C v3 tests.  The
+corpus is intentionally not committed; CI/local runs must create it first.
+
+## Checks
+
+```sh
+cd lean
+.lake/build/bin/dngdiff                 # Lean model vs C loader
+.lake/build/bin/dngfuzz --seed 1 --per-file 25 --no-keep
+bash tests/sanitize.sh                  # ASan/UBSan C corpus run
+bash tests/check_no_sorry.sh            # proof gate
+```
+
+`dngdiff` compares geometry, samples-per-pixel, bit width, segment count,
+metadata fields, output size, and the FNV-1a-64 pixel digest against the C
+oracle (`ffi/tdl.c`).  `dngfuzz` mutates corpus bytes and runs the same
+comparison on accepted inputs.
+
+## Build prerequisites
+
+```sh
+cd lean
+bash ffi/build.sh   # libtinydng_v3.a + libtdng_ffi.a
+lake build
+```
