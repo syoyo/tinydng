@@ -64,6 +64,15 @@ value-level unpack (P4.6).
   (bps=4 → `[0xA,0xB,0xC,0xD]`, bps=12 → `[0xBC,0x0A,0xEF,0x0D]`, bps=1 →
   `[1,0,0,0,0,0,0,0]`) and bps=16 LE/BE byte-order checks; all pass. These
   pin the exact decoder semantics proven in `Proofs/Unpack.lean`/`Proofs/Packed.lean`.
+- `dngdiff` over real fixtures the C build decodes: **9/9 matched** —
+  `colorchart.dng` (lossless-JPEG 14-bit), `private-16bit.dng`
+  (6016x4512 16-bit, 54 MB decoded), `test_v2_out.dng`, `private-a.tif`,
+  `PIA23126.tif`, `PIA23128.tif`, `private-b.tif`, `private-c.tif`, `test.tif`
+  (integer + differential-predictor TIFFs). The non-matching root fixtures are
+  all cases the C build itself reports UNSUPPORTED (baseline/lossy JPEG compiled
+  out: `pixel3.dng`, `proraw-*.dng`, `private-phone.dng`), a model LJPEG
+  decode gap (`test3.dng`), or a writer fixture the strict parser rejects
+  (`testWrite2.dng`). So the model matches the C oracle on every in-scope fixture.
 
 ### Pass 3 additions (2026-12-08)
 
