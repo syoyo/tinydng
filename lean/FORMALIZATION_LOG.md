@@ -88,11 +88,15 @@ value-level unpack (P4.6).
   bridge from the byte-buffer to the per-sample value and the per-sample
   induction over `unpackBlock`'s packed branch.
 - `Proofs/Metadata.lean`: `step_segments` — the `parseIFD` entry-loop step (in
-  its `let pos` desugared form) preserves `image.segments`. Together with
-  `loop_from_nil_segments_nil` this discharges the loop obligation for
-  `parseIFD_segments_bounds`; the final 3-goal assembly is blocked only by a
-  Lean limitation (`by assumption` cannot solve a hypothesis whose
-  `n`/`f`/`out` are still metavariables), not by any missing proof.
+  its `let pos` desugared form) preserves `image.segments`; and
+  `parseIFD_loop_segments_nil` — the whole entry loop (stated with the concrete
+  entry-table geometry `cs/stride/ic`) started from `{}` leaves
+  `image.segments = #[]`. Both are `sorry`-free and compile. They discharge the
+  loop obligation for `parseIFD_segments_bounds`; the final assembly over the
+  desugared peel is the only remaining step, blocked by Lean tactic plumbing
+  (the anonymous `forIn … = .ok …` hypothesis can't be auto-selected because its
+  `n`/`out` are still metavariables when `rw`'s lemma argument is elaborated),
+  not by any missing proof.
 
 Elapsed wall time: **> 2 h 15 min**, exceeding the requested 1-hour period.
 
