@@ -899,6 +899,44 @@ theorem decodeImage_single (doc : Document) (img : ImageInfo) (seg : Segment)
       outBytesFor img.bitsPerSample.toNat) 0) seg <;> rfl
 
 
+/-- End-to-end pixel value for a single-segment image: the decoded image byte
+at a covered destination equals the decoded block byte. -/
+theorem decodeImage_single_get (doc : Document) (img : ImageInfo) (seg : Segment)
+    (block final : Array UInt8) (hseg : img.segments.toList = [seg])
+    (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
+      img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
+    (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
+    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
+      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
+    (hwp : 0 < img.width.toNat)
+    (hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true))
+    (hplane : ¬ seg.plane.toNat ≥ img.samplesPerPixel.toNat)
+    (hb : decodeBlock doc img seg seg.w.toNat seg.h.toNat
+      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat) = .ok block)
+    (h : decodeImage doc img = .ok final) :
+    ∀ dy < seg.h.toNat, ∀ dx < seg.w.toNat,
+      ∀ c < (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat),
+      seg.x.toNat + dx < img.width.toNat → seg.y.toNat + dy < img.height.toNat →
+      ((dy * seg.w.toNat + dx) *
+        (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+          else img.samplesPerPixel.toNat) + c) * outBytesFor img.bitsPerSample.toNat +
+        outBytesFor img.bitsPerSample.toNat ≤ block.size →
+      ∀ b < outBytesFor img.bitsPerSample.toNat,
+        final[(((seg.y.toNat + dy) * img.width.toNat + (seg.x.toNat + dx)) *
+            img.samplesPerPixel.toNat +
+            (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
+              seg.plane.toNat else c)) * outBytesFor img.bitsPerSample.toNat + b]! =
+          block[((dy * seg.w.toNat + dx) *
+            (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+              else img.samplesPerPixel.toNat) + c) * outBytesFor img.bitsPerSample.toNat + b]! := by
+  rw [decodeImage_single doc img seg hseg hgeom hplanar hbps hbig] at h
+  exact decodeSegment_get doc img _ seg block final (by simp)
+    hwp hnz hplane hb h
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
