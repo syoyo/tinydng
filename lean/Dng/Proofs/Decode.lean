@@ -1209,8 +1209,6 @@ theorem decodeImage_get (doc : Document) (img : ImageInfo) (final : Array UInt8)
     (hwp : 0 < img.width.toNat) (hsp : 0 < img.samplesPerPixel.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
     (hplane : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
-    (hbsz : ∀ s : Segment, (blk s).size = s.w.toNat * s.h.toNat * effSppF img *
-      outBytesFor img.bitsPerSample.toNat)
     (hnodup : img.segments.toList.Nodup)
     (hdisj : ∀ s1 ∈ img.segments.toList, ∀ s2 ∈ img.segments.toList, s1 ≠ s2 → ∀ i,
       Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
@@ -1268,7 +1266,7 @@ theorem decodeImage_get (doc : Document) (img : ImageInfo) (final : Array UInt8)
       have hx := o.hx
       have hy := o.hy
       have hbb := o.hb
-      have hbs := hbsz seg
+      have hbs := decodeBlock_size (hblk seg)
       have hm3 : (o.dy * seg.w.toNat + o.dx) *
           effSppF img + o.c + 1 ≤
           seg.w.toNat * seg.h.toNat * effSppF img := by
