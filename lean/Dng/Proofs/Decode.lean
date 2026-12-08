@@ -764,6 +764,62 @@ theorem decodeSegment_size (doc : Document) (img : ImageInfo) (out : Array UInt8
         rw [scatterBlock_size]
 
 /-- `decodeImage` always produces `width * height * samplesPerPixel * outBytesFor bps` bytes. -/
+theorem decodeSegment_get (doc : Document) (img : ImageInfo) (out : Array UInt8)
+    (seg : Segment) (block : Array UInt8) (res : Array UInt8)
+    (hout : img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+      outBytesFor img.bitsPerSample.toNat ≤ out.size)
+    (hwp : 0 < img.width.toNat)
+    (hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true))
+    (hplane : ¬ seg.plane.toNat ≥ img.samplesPerPixel.toNat)
+    (hb : decodeBlock doc img seg seg.w.toNat seg.h.toNat
+      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat) = .ok block)
+    (h : decodeSegment doc img out seg = .ok res) :
+    ∀ dy < seg.h.toNat, ∀ dx < seg.w.toNat,
+      ∀ c < (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat),
+      seg.x.toNat + dx < img.width.toNat → seg.y.toNat + dy < img.height.toNat →
+      ((dy * seg.w.toNat + dx) *
+        (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+          else img.samplesPerPixel.toNat) + c) * outBytesFor img.bitsPerSample.toNat +
+        outBytesFor img.bitsPerSample.toNat ≤ block.size →
+      ∀ b < outBytesFor img.bitsPerSample.toNat,
+        res[(((seg.y.toNat + dy) * img.width.toNat + (seg.x.toNat + dx)) *
+            img.samplesPerPixel.toNat +
+            (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
+              seg.plane.toNat else c)) * outBytesFor img.bitsPerSample.toNat + b]! =
+          block[((dy * seg.w.toNat + dx) *
+            (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+              else img.samplesPerPixel.toNat) + c) * outBytesFor img.bitsPerSample.toNat + b]! := by
+  rw [decodeSegment_eq_scatter doc img out seg block hnz hplane hb] at h
+  simp only [Except.ok.injEq] at h
+  subst h
+  intro dy hdy dx hdx c hc hx hy hs b hb'
+  unfold scatterBlock
+  split
+  · rename_i hpl
+    rw [if_pos hpl] at hc hs
+    have hc0 : c = 0 := by omega
+    subst hc0
+    exact (scatterBlockWith_get (fun _ => seg.plane.toNat) out block seg
+      seg.w.toNat seg.h.toNat img.samplesPerPixel.toNat 1
+      (outBytesFor img.bitsPerSample.toNat) img.width.toNat img.height.toNat hout
+      (fun c hc => by have h1 : c < 1 := hc; have := hplane; omega)
+      (fun c c' hc hc' he => by
+        have h1 : c < 1 := hc
+        have h2 : c' < 1 := hc'
+        omega)
+      hwp).1 dy hdy dx hdx 0 (by omega) hx hy (by simpa using hs) b hb'
+  · rename_i hpl
+    rw [if_neg hpl] at hc hs
+    exact (scatterBlockWith_get (fun c => c) out block seg
+      seg.w.toNat seg.h.toNat img.samplesPerPixel.toNat img.samplesPerPixel.toNat
+      (outBytesFor img.bitsPerSample.toNat) img.width.toNat img.height.toNat hout
+      (fun c hc => hc)
+      (fun c c' _ _ he => he)
+      hwp).1 dy hdy dx hdx c hc hx hy (by simpa using hs) b hb'
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
