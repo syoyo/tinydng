@@ -177,3 +177,21 @@ bash tests/check_no_sorry.sh
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` colorchart + real fixtures + 11/11
   generated corpus matched, `dngfuzz` differential runs clean.
+
+### Pass 7 (2026-12-08): P3.5 document traversal caps complete
+
+- Model: hoisted the SubIFD enqueue fold into `enqueueSubIFDs` and the
+  post-`parseIFD` tail into `stepFinish` (both behaviour-identical;
+  dngdiff/dngunit unchanged).
+- `Proofs/Metadata.lean`: `enqueueSubIFDs_fields` (queue-only mutations) and
+  `enqueueSubIFDs_queue_le` (queue bounded by `1 <<< 20`); the `stepFinish`
+  tail lemmas `stepFinish_images_le`/`stepFinish_queue_le`/`stepFinish_ifdSeq`
+  (the explicit by-cases over the hasWidth/depth/nextIFD/1024-guard ifs, with
+  the image push guarded by a `≥ 1024` throw); and the P3.5 endgame
+  `parseDocumentStep_images_le`/`parseDocumentStep_queue_le`/
+  `parseDocumentStep_ifdSeq_le` plus `parseDocumentLoop_invariants`
+  (the fuel loop preserves all three traversal caps).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` colorchart + 11/11 generated corpus
+  matched, `dngfuzz` (seed 11, per-file 30) no model/C mismatches on the
+  generated corpus.

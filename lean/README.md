@@ -97,6 +97,14 @@ pipeline).
     `packedFlatStep`, `flat_append_shift`, `foldl_congr_range`,
     `packed_row_K`, `bytesBE_lt`/`bytesBE_append`/`div_shift8`/`div_mod_bits`
     and the `packedRefill` bounds.
+- `Proofs/Metadata.lean` (Phase 3 document traversal, P3.5): the SubIFD
+  enqueue loop is hoisted as `enqueueSubIFDs` and the post-`parseIFD` tail as
+  `stepFinish` (both behaviour-identical).  The three traversal caps are
+  machine-checked end to end: `enqueueSubIFDs_fields`/`enqueueSubIFDs_queue_le`
+  (queue-only mutations, queue bounded by `1 <<< 20`), the `stepFinish`
+  tail lemmas (`stepFinish_images_le`/`_queue_le`/`_ifdSeq`), and
+  `parseDocumentStep_images_le`/`_queue_le`/`_ifdSeq_le` plus
+  `parseDocumentLoop_invariants` (the fuel loop preserves all three caps).
 - `Proofs/Segments.lean`: `buildSegments_bounds` proves every segment from a
   successful `buildSegments` satisfies `offset + byteCount ≤ data.size`,
   via `buildTileSegments_bounds`/`buildStripSegments_bounds` and the

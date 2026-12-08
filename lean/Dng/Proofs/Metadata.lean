@@ -774,4 +774,416 @@ theorem parseIFD_segments_bounds {doc : Document} {off : Nat} {ifdIndex : UInt32
     | rw [parseIFDEntries_segments_nil doc ifdIndex i10] at hs)
   all_goals (simp at hs)
 
+/-- `enqueueSubIFDs` leaves `images`, `visited` and `ifdSeq` untouched
+(queue-only mutations). -/
+theorem enqueueSubIFDs_fields (s : DocState) (depth : Nat) (subIFDs : Array Nat) :
+    (enqueueSubIFDs s depth subIFDs).images = s.images ∧
+    (enqueueSubIFDs s depth subIFDs).visited = s.visited ∧
+    (enqueueSubIFDs s depth subIFDs).ifdSeq = s.ifdSeq := by
+  unfold enqueueSubIFDs
+  rw [← Array.foldl_toList]
+  induction subIFDs.toList generalizing s with
+  | nil => exact ⟨rfl, rfl, rfl⟩
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    refine ⟨?_, ?_, ?_⟩
+    · exact (ih (if s.queue.size < 1 <<< 20 then enqueue s x (depth + 1) else s)).1.trans
+        (by split <;> simp [enqueue])
+    · exact (ih (if s.queue.size < 1 <<< 20 then enqueue s x (depth + 1) else s)).2.1.trans
+        (by split <;> simp [enqueue])
+    · exact (ih (if s.queue.size < 1 <<< 20 then enqueue s x (depth + 1) else s)).2.2.trans
+        (by split <;> simp [enqueue])
+
+/-- `enqueueSubIFDs` keeps the queue within the cap (given the input queue
+is within it): each guarded enqueue grows the queue by one but stops at
+the cap. -/
+theorem enqueueSubIFDs_queue_le (s : DocState) (depth : Nat) (subIFDs : Array Nat)
+    (hcap : s.queue.size ≤ 1 <<< 20) :
+    (enqueueSubIFDs s depth subIFDs).queue.size ≤ 1 <<< 20 := by
+  unfold enqueueSubIFDs
+  rw [← Array.foldl_toList]
+  induction subIFDs.toList generalizing s with
+  | nil => exact hcap
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    split
+    · rename_i hlt
+      have hcap' : (enqueue s x (depth + 1)).queue.size ≤ 1 <<< 20 := by
+        simp only [enqueue, Array.size_push]
+        have h20 : (1 <<< 20 : Nat) = 1048576 := by decide
+        omega
+      exact ih (enqueue s x (depth + 1)) hcap'
+    · exact ih s hcap
+
+
+set_option maxHeartbeats 1000000
+
+/-- The `stepFinish` tail preserves the images cap (the push is guarded by
+a `≥ 1024` throw). -/
+theorem stepFinish_images_le {s s' : DocState} {depth : Nat} {st : ParsedIFD}
+    (h : stepFinish s depth st = .ok (some s')) (hin : s.images.size ≤ 1024) :
+    s'.images.size ≤ 1024 := by
+  unfold stepFinish at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  by_cases hwh : (st.hasWidth && st.hasHeight) = true
+  · rw [if_pos hwh] at h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8] at h
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        by_cases hbig :
+          (enqueue (enqueueSubIFDs s depth st.subIFDs) st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [Array.size_push] at *
+          omega
+      · rw [if_neg hn] at h
+        by_cases hbig : (enqueueSubIFDs s depth st.subIFDs).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [Array.size_push] at *
+          omega
+    · rw [if_neg hd8] at h
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        by_cases hbig : (enqueue s st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [Array.size_push] at *
+          omega
+      · rw [if_neg hn] at h
+        by_cases hbig : s.images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [Array.size_push] at *
+          omega
+  · rw [if_neg hwh] at h
+    try (simp only [bind, Except.bind, pure, Except.pure] at h)
+    simp only [Except.ok.injEq, Option.some.injEq] at h
+    obtain rfl := h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8]
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn]
+        rw [enqueue_images]
+        simp only [enqueueSubIFDs_fields]
+        exact hin
+      · rw [if_neg hn]
+        simp only [enqueueSubIFDs_fields]
+        exact hin
+    · rw [if_neg hd8]
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn]
+        rw [enqueue_images]
+        exact hin
+      · rw [if_neg hn]
+        exact hin
+
+/-- The `stepFinish` tail keeps the queue within the cap (the enqueues are
+guarded by the cap check). -/
+theorem stepFinish_queue_le {s s' : DocState} {depth : Nat} {st : ParsedIFD}
+    (h : stepFinish s depth st = .ok (some s')) (hcap : s.queue.size ≤ 1 <<< 20) :
+    s'.queue.size ≤ 1 <<< 20 := by
+  unfold stepFinish at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  by_cases hwh : (st.hasWidth && st.hasHeight) = true
+  · rw [if_pos hwh] at h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8] at h
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        have hg : (enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20 := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at hn
+          exact of_decide_eq_true hn.right
+        by_cases hbig :
+          (enqueue (enqueueSubIFDs s depth st.subIFDs) st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [enqueue, Array.size_push] at *
+          omega
+      · rw [if_neg hn] at h
+        by_cases hbig : (enqueueSubIFDs s depth st.subIFDs).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          exact enqueueSubIFDs_queue_le _ _ _ hcap
+    · rw [if_neg hd8] at h
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        have hg : s.queue.size < 1 <<< 20 := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at hn
+          exact of_decide_eq_true hn.right
+        by_cases hbig : (enqueue s st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp only [enqueue, Array.size_push] at *
+          omega
+      · rw [if_neg hn] at h
+        by_cases hbig : s.images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          exact hcap
+  · rw [if_neg hwh] at h
+    try (simp only [bind, Except.bind, pure, Except.pure] at h)
+    simp only [Except.ok.injEq, Option.some.injEq] at h
+    obtain rfl := h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8]
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn]
+        have hg : (enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20 := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at hn
+          exact of_decide_eq_true hn.right
+        simp only [enqueue, Array.size_push] at *
+        omega
+      · rw [if_neg hn]
+        exact enqueueSubIFDs_queue_le _ _ _ hcap
+    · rw [if_neg hd8]
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn]
+        have hg : s.queue.size < 1 <<< 20 := by
+          simp only [Bool.and_eq_true, beq_iff_eq] at hn
+          exact of_decide_eq_true hn.right
+        simp only [enqueue, Array.size_push] at *
+        omega
+      · rw [if_neg hn]
+        exact hcap
+
+/-- The `stepFinish` tail does not touch `ifdSeq`. -/
+theorem stepFinish_ifdSeq {s s' : DocState} {depth : Nat} {st : ParsedIFD}
+    (h : stepFinish s depth st = .ok (some s')) :
+    s'.ifdSeq = s.ifdSeq := by
+  unfold stepFinish at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  by_cases hwh : (st.hasWidth && st.hasHeight) = true
+  · rw [if_pos hwh] at h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8] at h
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        by_cases hbig :
+          (enqueue (enqueueSubIFDs s depth st.subIFDs) st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp [enqueue, enqueueSubIFDs_fields]
+      · rw [if_neg hn] at h
+        by_cases hbig : (enqueueSubIFDs s depth st.subIFDs).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp [enqueue, enqueueSubIFDs_fields]
+    · rw [if_neg hd8] at h
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn] at h
+        by_cases hbig : (enqueue s st.nextIFD depth).images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          simp [enqueue]
+      · rw [if_neg hn] at h
+        by_cases hbig : s.images.size ≥ 1024
+        · rw [if_pos hbig] at h
+          simp only [Nat.toUInt32_eq, reduceCtorEq] at h
+        · rw [if_neg hbig] at h
+          try (simp only [bind, Except.bind, pure, Except.pure] at h)
+          simp only [Except.ok.injEq, Option.some.injEq] at h
+          obtain rfl := h
+          rfl
+  · rw [if_neg hwh] at h
+    try (simp only [bind, Except.bind, pure, Except.pure] at h)
+    simp only [Except.ok.injEq, Option.some.injEq] at h
+    obtain rfl := h
+    by_cases hd8 : depth < 8
+    · rw [if_pos hd8]
+      by_cases hn : (st.nextIFD != 0 &&
+          decide ((enqueueSubIFDs s depth st.subIFDs).queue.size < 1 <<< 20)) = true
+      · rw [if_pos hn]
+        simp [enqueue, enqueueSubIFDs_fields]
+      · rw [if_neg hn]
+        simp [enqueue, enqueueSubIFDs_fields]
+    · rw [if_neg hd8]
+      by_cases hn : (st.nextIFD != 0 && decide (s.queue.size < 1 <<< 20)) = true
+      all_goals
+        (first
+          | (rw [if_pos hn]; simp [enqueue])
+          | (split <;> simp [enqueue])
+          | (rw [if_neg hn]; rfl)
+          | (split <;> rfl)
+          | rfl)
+
+/-- `parseDocumentStep` keeps `images` within the 1024 cap. -/
+theorem parseDocumentStep_images_le {base : Document} {s s' : DocState}
+    (h : parseDocumentStep base s = .ok (some s')) (hin : s.images.size ≤ 1024) :
+    s'.images.size ≤ 1024 := by
+  unfold parseDocumentStep at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · simp at h
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [Except.ok.injEq, Option.some.injEq] at h))
+  all_goals
+    (first
+      | (exact stepFinish_images_le h hin)
+      | (rw [← h]; exact hin)
+      | exact hin
+      | skip)
+
+/-- `parseDocumentStep` keeps `queue` within the cap. -/
+theorem parseDocumentStep_queue_le {base : Document} {s s' : DocState}
+    (h : parseDocumentStep base s = .ok (some s')) (hcap : s.queue.size ≤ 1 <<< 20) :
+    s'.queue.size ≤ 1 <<< 20 := by
+  unfold parseDocumentStep at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · simp at h
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [Except.ok.injEq, Option.some.injEq] at h))
+  all_goals
+    (first
+      | (exact stepFinish_queue_le h
+          (by
+            simp only [Array.size_extract]
+            omega))
+      | (rw [← h]; simp only [Array.size_extract]; omega)
+      | (simp only [Array.size_extract] at *; omega)
+      | omega
+      | skip)
+
+/-- `parseDocumentStep` keeps `ifdSeq` within the 1024 cap. -/
+theorem parseDocumentStep_ifdSeq_le {base : Document} {s s' : DocState}
+    (h : parseDocumentStep base s = .ok (some s')) (hseq : s.ifdSeq ≤ 1024) :
+    s'.ifdSeq ≤ 1024 := by
+  unfold parseDocumentStep at h
+  dsimp only at h
+  simp only [bind, Except.bind, pure, Except.pure] at h
+  split at h
+  · simp at h
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [Except.ok.injEq, Option.some.injEq] at h))
+  all_goals
+    (first
+      | (have h9 := stepFinish_ifdSeq h
+         have h10 : s'.ifdSeq = s.ifdSeq + 1 := by rw [h9]
+         omega)
+      | (rw [← h]; exact hseq)
+      | (simp only [Array.size_extract] at *; omega)
+      | omega
+      | skip)
+
+/-- The document loop preserves the three traversal caps. -/
+theorem parseDocumentLoop_invariants {base : Document} {fuel : Nat} {s s' : DocState}
+    (h : parseDocumentLoop base fuel s = .ok s')
+    (himg : s.images.size ≤ 1024) (hcap : s.queue.size ≤ 1 <<< 20)
+    (hseq : s.ifdSeq ≤ 1024) :
+    s'.images.size ≤ 1024 ∧ s'.queue.size ≤ 1 <<< 20 ∧ s'.ifdSeq ≤ 1024 := by
+  induction fuel generalizing s with
+  | zero =>
+    unfold parseDocumentLoop at h
+    split at h
+    · simp only [pure, Except.pure, Except.ok.injEq] at h
+      obtain rfl := h
+      exact ⟨himg, hcap, hseq⟩
+    · have h2 : (Except.error ({ status := .unsupported, stage := .ifd, message := "IFD traversal fuel exhausted" } : Error) : Except Error DocState) = Except.ok s' := h
+      simp at h2
+  | succ fuel ih =>
+    unfold parseDocumentLoop at h
+    try (simp only [bind, Except.bind, pure, Except.pure] at h)
+    split at h
+    · simp at h
+    · rename_i r hstep
+      cases r with
+      | none =>
+        simp only [pure, Except.pure, Except.ok.injEq] at h
+        obtain rfl := h
+        exact ⟨himg, hcap, hseq⟩
+      | some s₀ =>
+        have hstep' : parseDocumentStep base s = .ok (some s₀) := by rw [hstep]
+        exact ih h (parseDocumentStep_images_le hstep' himg)
+          (parseDocumentStep_queue_le hstep' hcap)
+          (parseDocumentStep_ifdSeq_le hstep' hseq)
+
+
 end Dng

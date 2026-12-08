@@ -122,6 +122,30 @@ structure DocState where
 def enqueue (s : DocState) (off depth : Nat) : DocState :=
   { s with queue := s.queue.push (off, depth) }
 
+/-- Enqueue a parsed IFD's SubIFDs, bounded by the queue cap.  Hoisted from
+`parseDocumentStep` so proofs can reason about the fold as a named function
+(behaviour identical to the inline `foldl`). -/
+def enqueueSubIFDs (s : DocState) (depth : Nat) (subIFDs : Array Nat) : DocState :=
+  subIFDs.foldl (fun s soff =>
+    if s.queue.size < (1 <<< 20) then enqueue s soff (depth + 1) else s) s
+
+/-- The post-`parseIFD` tail of `parseDocumentStep`: enqueue the SubIFDs and
+the next-IFD (queue-cap bounded), then push the image if the IFD has
+dimensions.  Hoisted so proofs reason about a named function (behaviour
+identical to the inline tail). -/
+def stepFinish (s : DocState) (depth : Nat) (st : ParsedIFD) :
+    Except Error (Option DocState) := do
+  let s := if depth < 8 then enqueueSubIFDs s depth st.subIFDs else s
+  let s := if st.nextIFD != 0 && s.queue.size < (1 <<< 20) then
+    enqueue s st.nextIFD depth else s
+  if st.hasWidth && st.hasHeight then
+    if s.images.size >= 1024 then
+      throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
+              message := "too many images" }
+    return some { s with images := s.images.push st.image }
+  else
+    return some s
+
 def parseDocumentStep (base : Document) (s : DocState) : Except Error (Option DocState) := do
   if s.queue.size == 0 then return none
   let (off, depth) := s.queue[0]!
@@ -134,18 +158,7 @@ def parseDocumentStep (base : Document) (s : DocState) : Except Error (Option Do
   let s := { s with visited := s.visited.push off }
   let st ← parseIFD base off s.ifdSeq.toUInt32
   let s := { s with ifdSeq := s.ifdSeq + 1 }
-  let s := if depth < 8 then
-    st.subIFDs.foldl (fun s soff =>
-      if s.queue.size < (1 <<< 20) then enqueue s soff (depth + 1) else s) s
-  else s
-  let s := if st.nextIFD != 0 && s.queue.size < (1 <<< 20) then enqueue s st.nextIFD depth else s
-  if st.hasWidth && st.hasHeight then
-    if s.images.size >= 1024 then
-      throw { status := .unsupported, stage := .ifd, ifd := s.ifdSeq.toUInt32,
-              message := "too many images" }
-    return some { s with images := s.images.push st.image }
-  else
-    return some s
+  stepFinish s depth st
 
 def parseDocumentLoop (base : Document) : Nat → DocState → Except Error DocState
   | 0, s =>
