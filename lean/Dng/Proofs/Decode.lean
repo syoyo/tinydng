@@ -270,6 +270,24 @@ theorem copyBlockBytes_size (out block : Array UInt8) (dstOff srcOff ob : Nat) :
   intro a b
   simp [Array.size_set!]
 
+/-- A successful block decode has exactly the expected byte size. -/
+theorem decodeBlock_size {doc : Document} {img : ImageInfo} {seg : Segment}
+    {bw bh effSpp : Nat} {blk : Array UInt8}
+    (h : decodeBlock doc img seg bw bh effSpp = .ok blk) :
+    blk.size = bw * bh * effSpp * outBytesFor img.bitsPerSample.toNat := by
+  unfold decodeBlock at h
+  simp only [bind, pure, Except.bind, decodeFail] at h
+  split at h <;> try split at h <;> try split at h <;> try split at h <;> try split at h <;> try split at h <;> try split at h <;> try split at h
+  all_goals (try (simp [decodeFail, throw] at h))
+  all_goals
+    simp only [pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    first
+      | assumption
+      | (rename_i hne
+         simpa [bne_iff_ne, ne_eq] using hne)
+
+
 /-- Uncompressed `decodeBlockStored`: on success the result is the TIFF
 predictor applied to the unpacked segment bytes. -/
 theorem decodeBlockStored_none {doc : Document} {img : ImageInfo} {seg : Segment}
