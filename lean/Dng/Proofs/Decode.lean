@@ -1328,4 +1328,27 @@ theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
           · intro acc seg res hseg
             exact decodeSegment_size doc img acc seg hseg
 
+/-- Two destination samples that coincide share the selected sample and the
+linear pixel coordinate (the sample index separates modulo `spp`). -/
+theorem dstSample_core {s1 s2 : Segment} {sel1 sel2 : Nat → Nat}
+    {w spp dy1 dx1 c1 dy2 dx2 c2 : Nat}
+    (h1 : sel1 c1 < spp) (h2 : sel2 c2 < spp)
+    (h : dstSample s1 sel1 w spp dy1 dx1 c1 = dstSample s2 sel2 w spp dy2 dx2 c2) :
+    sel1 c1 = sel2 c2 ∧
+      (s1.y.toNat + dy1) * w + (s1.x.toNat + dx1) =
+        (s2.y.toNat + dy2) * w + (s2.x.toNat + dx2) := by
+  unfold dstSample at h
+  have hsel : sel1 c1 = sel2 c2 := by
+    have h5 : (((s1.y.toNat + dy1) * w + (s1.x.toNat + dx1)) * spp + sel1 c1) % spp =
+        (((s2.y.toNat + dy2) * w + (s2.x.toNat + dx2)) * spp + sel2 c2) % spp := by rw [h]
+    rw [mul_add_mod', mul_add_mod', Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] at h5
+    exact h5
+  refine ⟨hsel, ?_⟩
+  have hp : 0 < spp := Nat.lt_of_le_of_lt (Nat.zero_le _) h1
+  have hm : ((s1.y.toNat + dy1) * w + (s1.x.toNat + dx1)) * spp =
+      ((s2.y.toNat + dy2) * w + (s2.x.toNat + dx2)) * spp :=
+    Nat.add_right_cancel (hsel ▸ h)
+  exact Nat.mul_right_cancel hp hm
+
+
 end Dng
