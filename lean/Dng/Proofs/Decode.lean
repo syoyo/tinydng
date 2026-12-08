@@ -798,6 +798,40 @@ theorem segSrc_eq {bw spp effSpp ob w : Nat} {seg : Segment} {planeSel : Nat →
   rw [hb]
 
 
+/-- A destination byte covered by a scatter block of one segment. -/
+structure SegOwns (seg : Segment) (planeSel : Nat → Nat) (w h spp effSpp ob : Nat)
+    (i : Nat) where
+  dy : Nat
+  dx : Nat
+  c : Nat
+  b : Nat
+  hdy : dy < seg.h.toNat
+  hdx : dx < seg.w.toNat
+  hc : c < effSpp
+  hx : seg.x.toNat + dx < w
+  hy : seg.y.toNat + dy < h
+  hb : b < ob
+  hidx : i = dstSample seg planeSel w spp dy dx c * ob + b
+
+/-- The source block byte a destination witness points at. -/
+def SegOwns.src {seg : Segment} {planeSel : Nat → Nat} {w h spp effSpp ob i : Nat}
+    (o : SegOwns seg planeSel w h spp effSpp ob i) (bw : Nat) : Nat :=
+  ((o.dy * bw + o.dx) * effSpp + o.c) * ob + o.b
+
+/-- Any two witnesses for the same destination byte point at the same source
+byte (the destination map is injective). -/
+theorem SegOwns.src_eq {seg : Segment} {planeSel : Nat → Nat} {w h spp effSpp ob i bw : Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w) (hob : 0 < ob)
+    (o1 o2 : SegOwns seg planeSel w h spp effSpp ob i) :
+    o1.src bw = o2.src bw := by
+  have h : dstSample seg planeSel w spp o1.dy o1.dx o1.c * ob + o1.b =
+      dstSample seg planeSel w spp o2.dy o2.dx o2.c * ob + o2.b := by
+    rw [← o1.hidx, ← o2.hidx]
+  exact segSrc_eq hsel hseli hw hob o1.hc o2.hc o1.hx o2.hx o1.hb o2.hb h
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
