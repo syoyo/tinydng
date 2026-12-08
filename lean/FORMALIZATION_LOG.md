@@ -262,3 +262,13 @@ bash tests/check_no_sorry.sh
   `ob` bytes at the destination offsets and leaves every other byte alone.
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` colorchart + 11/11 generated corpus.
+
+### Pass 10b (2026-12-09): dngfuzz skips missing corpus files
+
+- `Diff/Fuzz.lean`: the fuzz driver now warns and skips corpus entries that
+  are absent instead of aborting, so the documented smoke tests run in a
+  checkout without the external `tests/corpus/tests_data/*` fixtures.
+- Verification: `dngfuzz --seed 1 --per-file 25 --no-keep` → 275 mutants
+  (152 agree-decode, 123 agree-reject, 0 divergences);
+  `dngfuzz --seed 11 --per-file 30 --no-keep` → 330 mutants
+  (219 agree-decode, 111 agree-reject, 0 divergences).

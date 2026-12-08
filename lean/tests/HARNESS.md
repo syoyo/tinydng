@@ -14,6 +14,8 @@ The corpus lives under `tests/corpus/` (ignored by Git):
 `tests/gen_v3_corpus.c` generates the `generated/seed_*` fixtures.  The
 `tests_data` fixtures are the small TIFFs used by the C v3 tests.  The
 corpus is intentionally not committed; CI/local runs must create it first.
+`dngfuzz` skips missing corpus files with a warning, so the generated corpus
+can still be fuzzed in a checkout without the external fixtures.
 
 ## Checks
 

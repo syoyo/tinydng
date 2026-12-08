@@ -178,6 +178,9 @@ def main (args : List String) : IO UInt32 := do
   let mut agreeReject := 0
   let mut divergences : Array Case := #[]
   for path in files do
+    unless ← System.FilePath.pathExists path do
+      IO.eprintln s!"dngfuzz: skipping missing corpus file: {path}"
+      continue
     let data ← IO.FS.readBinFile path
     for i in List.range opts.perFile do
       let (op, mutated) := mutate opts.seed i data
