@@ -49,6 +49,20 @@ def parseExifInto (doc : Document) (off : Nat) (ifdIndex : UInt32)
     out ← applyDngTag doc ifdIndex out e
   return out
 
+/-- The IFD entry loop: parse each entry row and apply it to the accumulating
+`ParsedIFD`.  Hoisted from `parseIFD` so proofs can reason about the loop as a
+named function (behaviour identical to the inline `for` loop). -/
+def parseIFDEntries (doc : Document) (ifdIndex : UInt32)
+    (entriesStart stride inlineCap n : Nat) (st0 : ParsedIFD) : Except Error ParsedIFD :=
+  forIn (List.range n) st0 (fun i st => do
+    let pos := entriesStart + i * stride
+    let e ← parseEntryRow doc pos stride inlineCap
+      { data := doc.data, pos, endian := if doc.bigEndian then .big else .little }
+    if e.typeSize == 0 then pure (ForInStep.yield st)
+    else do
+      let st ← applyEntry doc ifdIndex st e
+      pure (ForInStep.yield st))
+
 def parseIFD (doc : Document) (off : Nat) (ifdIndex : UInt32)
     : Except Error ParsedIFD := do
   if off >= doc.data.size then
@@ -79,12 +93,7 @@ def parseIFD (doc : Document) (off : Nat) (ifdIndex : UInt32)
     throw { status := .bounds, stage := .ifd, ifd := ifdIndex,
             offset := entriesStart.toUInt64, message := "IFD entry table out of range" }
   let mut st : ParsedIFD := {}
-  for i in List.range n do
-    let pos := entriesStart + i * stride
-    let e ← parseEntryRow doc pos stride inlineCap
-      { data := doc.data, pos, endian := if doc.bigEndian then .big else .little }
-    if e.typeSize == 0 then continue
-    st ← applyEntry doc ifdIndex st e
+  st ← parseIFDEntries doc ifdIndex entriesStart stride inlineCap n st
   let nextPos := entriesStart + n * stride
   let next : Nat :=
     if doc.bigtiff then

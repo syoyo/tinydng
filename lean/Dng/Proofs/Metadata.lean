@@ -313,7 +313,7 @@ set_option maxHeartbeats 1000000
 starts from `{}` (`subIFDs = #[]`), the bound holds unconditionally. -/
 theorem parseIFD_subIFDs_size_le {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
     (h : parseIFD doc off ifdIndex = .ok st) : st.subIFDs.size ≤ 4096 := by
-  unfold parseIFD at h
+  unfold parseIFD parseIFDEntries at h
   dsimp only at h
   repeat (first
     | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
@@ -368,7 +368,7 @@ theorem parseIFD_exifOffset_lt {doc : Document} {off : Nat} {ifdIndex : UInt32}
     {st : ParsedIFD} {exifOff : Nat}
     (h : parseIFD doc off ifdIndex = .ok st) (he : st.exifIfdOffset = some exifOff) :
     exifOff < doc.data.size := by
-  unfold parseIFD at h
+  unfold parseIFD parseIFDEntries at h
   dsimp only at h
   repeat (first
     | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
@@ -447,7 +447,7 @@ set_option maxHeartbeats 1000000
 loop preserves `MetaOk` from `{}`, and the exif/segment tail reuses it). -/
 theorem parseIFD_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
     (h : parseIFD doc off ifdIndex = .ok st) : MetaOk st.image := by
-  unfold parseIFD at h
+  unfold parseIFD parseIFDEntries at h
   dsimp only at h
   repeat (first
     | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
@@ -688,5 +688,31 @@ theorem parseIFD_loop_segments_nil (doc : Document) (ifdIndex : UInt32) (off cs 
         · cases hs2
         · rename_i o ho
           simp only [pure, Except.pure, Except.ok.injEq] at hs2; cases hs2
+
+/-- The hoisted `parseIFDEntries` loop, started from `{}`, leaves
+`image.segments = #[]` (named-function form of the `parseIFD` entry loop). -/
+theorem parseIFDEntries_segments_nil (doc : Document) (ifdIndex : UInt32)
+    {es stride ic n : Nat} {out : ParsedIFD}
+    (h : parseIFDEntries doc ifdIndex es stride ic n {} = .ok out) :
+    out.image.segments = #[] := by
+  unfold parseIFDEntries at h
+  refine loop_from_nil_segments_nil h ?_ ?_
+  · intro i a b hs2
+    simp only [bind, Except.bind, pure, Except.pure] at hs2
+    split at hs2
+    · cases hs2
+    · rename_i e he
+      split at hs2
+      · simp only [Except.ok.injEq] at hs2
+        obtain rfl := ForInStep.yield.inj hs2; rfl
+      · split at hs2
+        · cases hs2
+        · rename_i o ho
+          simp only [Except.ok.injEq] at hs2
+          obtain rfl := ForInStep.yield.inj hs2
+          rw [applyEntry_segments ho]
+  · intro i a b hs2
+    simp only [bind, Except.bind, pure, Except.pure] at hs2
+    split at hs2 <;> (try (split at hs2)) <;> (try (split at hs2)) <;> cases hs2
 
 end Dng
