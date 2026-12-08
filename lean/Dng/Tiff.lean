@@ -512,6 +512,10 @@ def applyDngTag (doc : Document) (_ifdIndex : UInt32) (img : ImageInfo)
       match e.stringBytes doc with
       | some b => return { img with raw := { img.raw with semanticName := some b } }
       | none => return img
+  | 0xC675 | 0xC676 | 0xC677 =>
+      match e.payload doc with
+      | some p => return parseOpcodeList e.tag.toUInt32 p img
+      | none => return img
   | 0xC665 =>
       match e.uintAt doc 0 with
       | some v =>

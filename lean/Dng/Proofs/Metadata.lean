@@ -206,6 +206,117 @@ structure MetaOk (img : ImageInfo) : Prop where
 theorem metaOk_default : MetaOk ({} : ImageInfo) :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
+
+/-! ## Opcode-list invariants (P3.6) -/
+
+/-- `applyOpcodeExtra` never touches the opcode array (it only appends to
+`warps`/`vignettes`/`gainmaps`). -/
+theorem applyOpcodeExtra_opcodes (p : ByteArray) (l : UInt32) (id : UInt32)
+    (off nbytes : Nat) (acc : ImageInfo) :
+    (applyOpcodeExtra p l id off nbytes acc).raw.opcodes = acc.raw.opcodes := by
+  unfold applyOpcodeExtra
+  dsimp only
+  repeat (first | split | rfl)
+
+/-- `applyOpcodeExtra` preserves the fixed-capacity metadata bundle. -/
+theorem applyOpcodeExtra_preserves_metaOk (p : ByteArray) (l : UInt32) (id : UInt32)
+    (off nbytes : Nat) (acc : ImageInfo) (hin : MetaOk acc) :
+    MetaOk (applyOpcodeExtra p l id off nbytes acc) := by
+  unfold applyOpcodeExtra
+  dsimp only
+  repeat (first | split | exact ⟨hin.1, hin.2, hin.3, hin.4, hin.5, hin.6, hin.7, hin.8, hin.9, hin.10, hin.11, hin.12, hin.13, hin.14, hin.15, hin.16, hin.17⟩)
+
+/-- Pushing an opcode preserves the fixed-capacity bundle (the update only
+touches the opcode array, which `MetaOk` does not constrain). -/
+theorem metaOk_push (acc : ImageInfo) (op : Opcode) (hin : MetaOk acc) :
+    MetaOk ({ acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push op } }) :=
+  ⟨hin.1, hin.2, hin.3, hin.4, hin.5, hin.6, hin.7, hin.8, hin.9, hin.10, hin.11,
+    hin.12, hin.13, hin.14, hin.15, hin.16, hin.17⟩
+
+/-- The opcode worker pushes at most one opcode per step, so the accumulated
+opcode count grows by at most the remaining budget. -/
+theorem go_opcodes_le (p : ByteArray) (l : UInt32) (num : Nat) :
+    ∀ (d pos off : Nat) (acc : ImageInfo), d = num - pos →
+      (parseOpcodeListGo p l num pos off acc).raw.opcodes.size
+        ≤ acc.raw.opcodes.size + d := by
+  intro d
+  induction d with
+  | zero =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    split
+    · omega
+    · omega
+  | succ d ih =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    dsimp only
+    split
+    · omega
+    · split
+      · omega
+      · split
+        · omega
+        · have hrec := ih (pos + 1) (off + 16 + (decU32 true p (off + 12)).toNat)
+              (applyOpcodeExtra p l (decU32 true p off) (off + 16) (decU32 true p (off + 12)).toNat { acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push { list := l, id := decU32 true p off, version := decU32 true p (off + 4), flags := decU32 true p (off + 8), params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) } } }) (by omega)
+          have hsz : ({ acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push { list := l, id := decU32 true p off, version := decU32 true p (off + 4), flags := decU32 true p (off + 8), params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) } } }).raw.opcodes.size = acc.raw.opcodes.size + 1 := by
+            simp only [Array.size_push]
+          rw [applyOpcodeExtra_opcodes] at hrec
+          exact Nat.le_trans hrec (by rw [hsz]; omega)
+
+/-- The opcode worker preserves the fixed-capacity metadata bundle. -/
+theorem go_metaOk (p : ByteArray) (l : UInt32) (num : Nat) :
+    ∀ (d pos off : Nat) (acc : ImageInfo), d = num - pos → MetaOk acc →
+      MetaOk (parseOpcodeListGo p l num pos off acc) := by
+  intro d
+  induction d with
+  | zero =>
+    intro pos off acc hd hin
+    unfold parseOpcodeListGo
+    split
+    · exact hin
+    · exact absurd hd (by omega)
+  | succ d ih =>
+    intro pos off acc hd hin
+    unfold parseOpcodeListGo
+    dsimp only
+    split
+    · exact hin
+    · split
+      · exact hin
+      · split
+        · exact hin
+        · have hin1 := metaOk_push acc { list := l, id := decU32 true p off, version := decU32 true p (off + 4), flags := decU32 true p (off + 8), params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) } hin
+          have hrec := ih (pos + 1) (off + 16 + (decU32 true p (off + 12)).toNat)
+              (applyOpcodeExtra p l (decU32 true p off) (off + 16) (decU32 true p (off + 12)).toNat ({ acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push { list := l, id := decU32 true p off, version := decU32 true p (off + 4), flags := decU32 true p (off + 8), params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) } } })) (by omega)
+              (applyOpcodeExtra_preserves_metaOk p l (decU32 true p off) (off + 16) (decU32 true p (off + 12)).toNat _ hin1)
+          dsimp only at hrec
+          exact hrec
+
+theorem parseOpcodeList_preserves_metaOk (l : UInt32) (p : ByteArray) (img : ImageInfo)
+    (hin : MetaOk img) : MetaOk (parseOpcodeList l p img) := by
+  unfold parseOpcodeList
+  dsimp only
+  split
+  · exact hin
+  · split
+    · exact hin
+    · exact go_metaOk p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl hin
+
+theorem parseOpcodeList_opcodes_le (l : UInt32) (p : ByteArray) (img : ImageInfo) :
+    (parseOpcodeList l p img).raw.opcodes.size ≤ img.raw.opcodes.size + 64 := by
+  unfold parseOpcodeList
+  dsimp only
+  split
+  · omega
+  · split
+    · omega
+    · have h64 : (decU32 true p 0).toNat ≤ 64 := by
+        have h1 : maxOpcodes = 64 := rfl
+        omega
+      have h := go_opcodes_le p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl
+      omega
+
 /-- Applying any DNG metadata tag preserves the fixed-capacity bundle: every
 fixed array is written through `mergeFixed`/`pad` (which yield exactly their
 capacity), and all other tags leave `cfa`/`raw` untouched. -/
@@ -232,8 +343,26 @@ theorem applyDngTag_preserves_metaOk {doc : Document} {ifdIndex : UInt32}
   all_goals (try (subst h))
   all_goals (try (cases h))
   all_goals (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
-  all_goals (simp only [mergeFixed_size, pad_size, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-    h10, h11, h12, h13, h14, h15, h16, h17])
+  all_goals (first
+    | (simp only [mergeFixed_size, pad_size, h1, h2, h3, h4, h5, h6, h7, h8, h9,
+        h10, h11, h12, h13, h14, h15, h16, h17])
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).cfa_pattern)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).cfa_planeColor)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_blackLevel)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_whiteLevel)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_colorMatrix1)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_colorMatrix2)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_forwardMatrix1)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_forwardMatrix2)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cameraCalibration1)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cameraCalibration2)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_analogBalance)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_asShotNeutral)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_dngVersion)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_activeArea)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_profileToneCurve)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_noiseProfile)
+    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cr2Slices))
 
 /-- `parseExifInto` preserves the fixed-capacity bundle: its entry loop skips
 zero-size entries and otherwise applies `applyDngTag`, which preserves `MetaOk`. -/
@@ -498,12 +627,58 @@ theorem parseIFD_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : P
           simp only [pure, Except.pure, Except.ok.injEq] at hstep
           first | (cases hstep; exact applyEntry_preserves_metaOk ho hb) | (cases hstep)
 
+
+theorem applyOpcodeExtra_segments (p : ByteArray) (l : UInt32) (id : UInt32)
+    (off nbytes : Nat) (acc : ImageInfo) :
+    (applyOpcodeExtra p l id off nbytes acc).segments = acc.segments := by
+  unfold applyOpcodeExtra
+  dsimp only
+  repeat (first | split | rfl)
+
+theorem go_segments (p : ByteArray) (l : UInt32) (num : Nat) :
+    ∀ (d pos off : Nat) (acc : ImageInfo), d = num - pos →
+      (parseOpcodeListGo p l num pos off acc).segments = acc.segments := by
+  intro d
+  induction d with
+  | zero =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    split
+    · rfl
+    · exact absurd hd (by omega)
+  | succ d ih =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    dsimp only
+    split
+    · rfl
+    · split
+      · rfl
+      · split
+        · rfl
+        · have hrec := ih (pos + 1) (off + 16 + (decU32 true p (off + 12)).toNat)
+              (applyOpcodeExtra p l (decU32 true p off) (off + 16) (decU32 true p (off + 12)).toNat ({ acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push { list := l, id := decU32 true p off, version := decU32 true p (off + 4), flags := decU32 true p (off + 8), params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) } } })) (by omega)
+          rw [applyOpcodeExtra_segments] at hrec
+          exact hrec
+
+theorem parseOpcodeList_segments (l : UInt32) (p : ByteArray) (img : ImageInfo) :
+    (parseOpcodeList l p img).segments = img.segments := by
+  unfold parseOpcodeList
+  dsimp only
+  split
+  · rfl
+  · split
+    · rfl
+    · exact go_segments p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl
+
 /-! ## Segment preservation helpers (P3.4) -/
+
 
 /-- `applyDngTag` never touches `image.segments`. -/
 theorem applyDngTag_segments {doc : Document} {ifdIndex : UInt32} {img out : ImageInfo} {e : Entry}
     (h : applyDngTag doc ifdIndex img e = .ok out) : out.segments = img.segments := by
   unfold applyDngTag at h
+  all_goals (try (exact parseOpcodeList_segments _ _ _))
   all_goals (try (split at h))
   all_goals (try (dsimp only at h))
   all_goals (try (split at h))
@@ -511,16 +686,13 @@ theorem applyDngTag_segments {doc : Document} {ifdIndex : UInt32} {img out : Ima
   all_goals (try (split at h))
   all_goals (try (split at h))
   all_goals (try (split at h))
-  all_goals (try (split at h))
-  all_goals (try (split at h))
-  all_goals (try (split at h))
-  all_goals (try (split at h))
-  all_goals (try (split at h))
+  all_goals (try rfl)
   all_goals (try (split at h))
   all_goals (try (split at h))
   all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
   all_goals (try (subst h))
   all_goals (try (cases h))
+  all_goals (try (exact parseOpcodeList_segments _ _ _))
   all_goals (try rfl)
 
 /-- `applyEntry` never touches `image.segments`. -/
