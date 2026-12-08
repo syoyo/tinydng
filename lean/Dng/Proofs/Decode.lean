@@ -131,6 +131,48 @@ theorem decodeBlockStored_size {doc : Document} {img : ImageInfo} {seg : Segment
   all_goals (try contradiction)
   all_goals (try (simp only [Except.pure, Except.ok.injEq] at h; subst h; simp [unpredictH_size, unpredictFP_size, unpackBlock_size]))
 
+/-- Generic invariant for an `Except` fold whose steps own pairwise-disjoint
+index sets: bytes owned by a step are set to that step's value, everything
+else is preserved. -/
+theorem foldlMError_tracks {α : Type} (f : Array UInt8 → α → Except Error (Array UInt8))
+    (Owns : α → Nat → Prop) (Val : α → Nat → UInt8) :
+    ∀ (l : List α)
+      (hnodup : l.Nodup)
+      (hdisj : ∀ x ∈ l, ∀ y ∈ l, x ≠ y → ∀ i, Owns x i → ¬ Owns y i)
+      (hstep : ∀ acc x out, f acc x = .ok out → ∀ i, Owns x i → out[i]! = Val x i)
+      (hkeep : ∀ acc x out, f acc x = .ok out → ∀ i, ¬ Owns x i → out[i]! = acc[i]!)
+      (acc out : Array UInt8), foldlMError f l acc = .ok out →
+      (∀ x ∈ l, ∀ i, Owns x i → out[i]! = Val x i) ∧
+      (∀ i, (∀ x ∈ l, ¬ Owns x i) → out[i]! = acc[i]!) := by
+  intro l
+  induction l with
+  | nil =>
+    intro _ _ _ _ acc out h
+    simp only [foldlMError, Except.ok.injEq] at h
+    subst h
+    exact ⟨fun x hx => absurd hx (by simp), fun i _ => rfl⟩
+  | cons x0 xs ih =>
+    intro hnodup hdisj hstep hkeep acc out h
+    rw [List.nodup_cons] at hnodup
+    obtain ⟨hnot, hnod⟩ := hnodup
+    simp only [foldlMError, bind, Except.bind] at h
+    obtain ⟨mid, hmid, hrest⟩ := except_bind_ok h
+    obtain ⟨hval, hout⟩ := ih hnod
+      (fun x hx y hy => hdisj x (by simp [hx]) y (by simp [hy]))
+      hstep hkeep mid out hrest
+    constructor
+    · intro x hx i hi
+      rcases List.mem_cons.mp hx with heq | hx
+      · have hi0 : Owns x0 i := heq ▸ hi
+        rw [hout i (fun x hx => hdisj x0 (by simp) x (by simp [hx])
+          (fun hh => hnot (hh.symm ▸ hx)) i hi0), show Val x i = Val x0 i by rw [heq]]
+        exact hstep acc x0 mid hmid i hi0
+      · exact hval x hx i hi
+    · intro i hi
+      rw [hout i (fun x hx => hi x (by simp [hx]))]
+      exact hkeep acc x0 mid hmid i (fun h0 => hi x0 (by simp) h0)
+
+
 private theorem foldlMError_size {α : Type} (f : Array UInt8 → α → Except Error (Array UInt8))
     (hf : ∀ acc x out, f acc x = .ok out → out.size = acc.size) :
     ∀ (l : List α) (acc out : Array UInt8),
