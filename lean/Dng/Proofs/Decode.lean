@@ -35,6 +35,60 @@ private theorem except_bind_ok {α β : Type} {x : Except Error α} {f : α → 
   | error e => simp [bind, Except.bind] at h
   | ok a => exact ⟨a, rfl, h⟩
 
+/-- Specification-level predictor dispatch (the success path of
+`decodeBlockStored`'s tail). -/
+def applyPredictor (img : ImageInfo) (block : Array UInt8) (bw bh spp : Nat) :
+    Array UInt8 :=
+  let bytes := outBytesFor img.bitsPerSample.toNat
+  if img.predictor == 2 then unpredictH block bw bh spp bytes
+  else if img.predictor == 3 then unpredictFP block bw bh spp bytes
+  else block
+
+/-- The tail of `decodeBlockStored` computes exactly the predictor applied to
+the unpacked block. -/
+theorem decodeBlockStored_tail_value (doc : Document) (img : ImageInfo)
+    (bw bh spp need : Nat) (src : ByteArray) (blk : Array UInt8)
+    (h : (if (src.size != need) = true then decodeFail .decode "decompressed size mismatch"
+      else if (img.predictor == 2) = true then
+        if (img.sampleFormat == 3) = true then decodeFail .unsupported "predictor 2 invalid for float samples"
+        else pure (unpredictH (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp (outBytesFor img.bitsPerSample.toNat))
+      else if (img.predictor == 3) = true then
+        if (img.sampleFormat != 3) = true then decodeFail .unsupported "predictor 3 requires float samples"
+        else pure (unpredictFP (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp (outBytesFor img.bitsPerSample.toNat))
+      else pure (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false)) = .ok blk)
+    (h2 : (img.predictor == 2) = true → img.sampleFormat ≠ 3)
+    (h3 : (img.predictor == 3) = true → (img.sampleFormat == 3) = true) :
+    blk = applyPredictor img
+      (unpackBlock src bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp := by
+  split at h
+  · simp [decodeFail, throw] at h
+  · rename_i hne
+    unfold applyPredictor
+    split at h
+    · rename_i hp2
+      split at h
+      · rename_i hsf
+        exact absurd (beq_iff_eq.mp hsf) (h2 hp2)
+      · rename_i hsf
+        simp only [pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        rw [if_pos hp2]
+    · rename_i hp2
+      split at h
+      · rename_i hp3
+        split at h
+        · rename_i hsf
+          exact absurd (beq_iff_eq.mp (h3 hp3)) (bne_iff_ne.mp hsf)
+        · rename_i hsf
+          simp only [pure, Except.pure, Except.ok.injEq] at h
+          subst h
+          rw [if_neg hp2, if_pos hp3]
+      · rename_i hp3
+        simp only [pure, Except.pure, Except.ok.injEq] at h
+        subst h
+        rw [if_neg hp2, if_neg hp3]
+
+
 private theorem decodeBlockStored_tail (doc : Document) (img : ImageInfo)
     (bw bh spp need : Nat) (src : ByteArray) (blk : Array UInt8)
     (h : (if (src.size != need) = true then decodeFail .decode "decompressed size mismatch"
