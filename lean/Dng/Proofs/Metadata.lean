@@ -317,6 +317,248 @@ theorem parseOpcodeList_opcodes_le (l : UInt32) (p : ByteArray) (img : ImageInfo
       have h := go_opcodes_le p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl
       omega
 
+/-- Every opcode in `out` is either already in `acc` or has params bounded by
+the opcode-list payload `p`. -/
+def OpcodeExtentRel (p : ByteArray) (acc out : ImageInfo) : Prop :=
+  ∀ op ∈ out.raw.opcodes, op ∈ acc.raw.opcodes ∨ op.params.size ≤ p.size
+
+theorem opcodeExtentRel_trans {p : ByteArray} {a b c : ImageInfo}
+    (hab : OpcodeExtentRel p a b) (hbc : OpcodeExtentRel p b c) :
+    OpcodeExtentRel p a c := by
+  intro op hop
+  rcases hbc op hop with h | h
+  · rcases hab op h with h2 | h2
+    · exact Or.inl h2
+    · exact Or.inr h2
+  · exact Or.inr h
+
+/-- Pushing one opcode preserves the extent invariant when its params fit. -/
+theorem opcodeExtentRel_push (p : ByteArray) (acc : ImageInfo) (op : Opcode)
+    (hop : op.params.size ≤ p.size) :
+    OpcodeExtentRel p acc (pushOpcode acc op) := by
+  intro o ho
+  simp only [pushOpcode, Array.mem_push] at ho
+  rcases ho with ho | rfl
+  · exact Or.inl ho
+  · exact Or.inr hop
+
+/-- The opcode worker only appends opcodes whose params lie inside the payload. -/
+theorem go_extent (p : ByteArray) (l : UInt32) (num : Nat) :
+    ∀ (d pos off : Nat) (acc : ImageInfo), d = num - pos →
+      OpcodeExtentRel p acc (parseOpcodeListGo p l num pos off acc) := by
+  intro d
+  induction d with
+  | zero =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    split
+    · exact fun op hop => Or.inl hop
+    · exact absurd hd (by omega)
+  | succ d ih =>
+    intro pos off acc hd
+    unfold parseOpcodeListGo
+    dsimp only
+    split
+    · exact fun op hop => Or.inl hop
+    · split
+      · exact fun op hop => Or.inl hop
+      · split
+        · exact fun op hop => Or.inl hop
+        · rename_i hguard
+          let newOp : Opcode :=
+            { list := l, id := decU32 true p off, version := decU32 true p (off + 4),
+              flags := decU32 true p (off + 8),
+              params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) }
+          have hb : off + 16 + (decU32 true p (off + 12)).toNat ≤ p.size := by
+            have h2 : ¬ off + 16 + (decU32 true p (off + 12)).toNat > p.size := by
+              intro hc
+              exact hguard (by simp [hc])
+            omega
+          have hnew : newOp.params.size ≤ p.size := by
+            dsimp only [newOp]
+            rw [ByteArray.size_extract, Nat.min_eq_left hb, Nat.add_sub_cancel_left]
+            omega
+          have hstep : OpcodeExtentRel p acc
+              (applyOpcodeExtra p l (decU32 true p off) (off + 16)
+                (decU32 true p (off + 12)).toNat (pushOpcode acc newOp)) := by
+            intro o ho
+            rw [applyOpcodeExtra_opcodes] at ho
+            exact opcodeExtentRel_push p acc newOp hnew o ho
+          exact opcodeExtentRel_trans hstep
+            (ih (pos + 1) (off + 16 + (decU32 true p (off + 12)).toNat)
+              (applyOpcodeExtra p l (decU32 true p off) (off + 16)
+                (decU32 true p (off + 12)).toNat (pushOpcode acc newOp)) (by omega))
+
+/-- A parsed opcode list only appends opcodes whose params lie inside the
+payload (pre-existing opcodes are untouched). -/
+theorem parseOpcodeList_extent (l : UInt32) (p : ByteArray) (img : ImageInfo) :
+    ∀ op ∈ (parseOpcodeList l p img).raw.opcodes,
+      op ∈ img.raw.opcodes ∨ op.params.size ≤ p.size := by
+  unfold parseOpcodeList
+  dsimp only
+  split
+  · exact fun op hop => Or.inl hop
+  · split
+    · exact fun op hop => Or.inl hop
+    · exact go_extent p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl
+
+/-- Opcodes parsed into an empty image all fit inside the payload. -/
+theorem parseOpcodeList_extent_empty (l : UInt32) (p : ByteArray) :
+    ∀ op ∈ (parseOpcodeList l p {}).raw.opcodes, op.params.size ≤ p.size := by
+  intro op hop
+  rcases parseOpcodeList_extent l p {} op hop with h | h
+  · nomatch h
+  · exact h
+
+/-! ## Opcode content invariants (P3.6) -/
+
+/-- Every gainmap/warp/vignette stored in an image is well formed:
+gainmaps have exactly `pixelCount * 4` pixel bytes and stay under the item
+cap; warps have ≤ 4 planes, 24 coefficients and 2 centre values; vignettes
+have 5 radial terms and 2 centre values. -/
+structure OpcodeOk (img : ImageInfo) : Prop where
+  gainmaps : ∀ gm ∈ img.raw.gainmaps,
+    gm.pixelCount ≤ maxGainmapItems ∧ gm.pixels.size = gm.pixelCount * 4
+  warps : ∀ w ∈ img.raw.warps,
+    w.planeCount.toNat ≤ 4 ∧ w.coeff.size = 24 ∧ w.center.size = 2
+  vignettes : ∀ v ∈ img.raw.vignettes,
+    v.k.size = 5 ∧ v.center.size = 2
+
+theorem opcodeOk_default : OpcodeOk ({} : ImageInfo) where
+  gainmaps := by simp
+  warps := by simp
+  vignettes := by simp
+
+/-- `pushOpcode` only touches the opcode array, which `OpcodeOk` ignores. -/
+theorem opcodeOk_pushOpcode (acc : ImageInfo) (op : Opcode) (hin : OpcodeOk acc) :
+    OpcodeOk (pushOpcode acc op) := by
+  obtain ⟨hg, hw, hv⟩ := hin
+  dsimp only [pushOpcode]
+  exact ⟨hg, hw, hv⟩
+
+theorem opcodeOk_push_gainmap {img : ImageInfo} (h : OpcodeOk img) {gm : Gainmap}
+    (hgm : gm.pixelCount ≤ maxGainmapItems ∧ gm.pixels.size = gm.pixelCount * 4) :
+    OpcodeOk { img with raw := { img.raw with gainmaps := img.raw.gainmaps.push gm } } where
+  gainmaps := by
+    intro g hg
+    simp only [Array.mem_push] at hg
+    rcases hg with hg | rfl
+    · exact h.gainmaps g hg
+    · exact hgm
+  warps := h.warps
+  vignettes := h.vignettes
+
+theorem opcodeOk_push_warp {img : ImageInfo} (h : OpcodeOk img) {w : Warp}
+    (hw : w.planeCount.toNat ≤ 4 ∧ w.coeff.size = 24 ∧ w.center.size = 2) :
+    OpcodeOk { img with raw := { img.raw with warps := img.raw.warps.push w } } where
+  gainmaps := h.gainmaps
+  warps := by
+    intro x hx
+    simp only [Array.mem_push] at hx
+    rcases hx with hx | rfl
+    · exact h.warps x hx
+    · exact hw
+  vignettes := h.vignettes
+
+theorem opcodeOk_push_vignette {img : ImageInfo} (h : OpcodeOk img) {v : Vignette}
+    (hv : v.k.size = 5 ∧ v.center.size = 2) :
+    OpcodeOk { img with raw := { img.raw with vignettes := img.raw.vignettes.push v } } where
+  gainmaps := h.gainmaps
+  warps := h.warps
+  vignettes := by
+    intro x hx
+    simp only [Array.mem_push] at hx
+    rcases hx with hx | rfl
+    · exact h.vignettes x hx
+    · exact hv
+
+/-- A warp's plane count, stored as `UInt32`, stays ≤ 4 when the source count does. -/
+theorem planeCount_toNat_le (n : Nat) (h : n ≤ 4) : (n.toUInt32).toNat ≤ 4 := by
+  have h2 : (n.toUInt32).toNat = n % 2 ^ 32 := by simp
+  have := Nat.mod_le n (2 ^ 32)
+  omega
+
+/-- `applyOpcodeExtra` preserves the content bundle.  `hfit` is the enclosing
+opcode-list guard `off + nbytes ≤ p.size`; it is what makes the gainmap pixel
+extract have exactly `numItems * 4` bytes. -/
+theorem applyOpcodeExtra_preserves_opcodeOk (p : ByteArray) (l : UInt32) (id : UInt32)
+    (off nbytes : Nat) (hfit : off + nbytes ≤ p.size) (acc : ImageInfo)
+    (hin : OpcodeOk acc) :
+    OpcodeOk (applyOpcodeExtra p l id off nbytes acc) := by
+  unfold applyOpcodeExtra
+  dsimp only
+  split
+  · split
+    · apply opcodeOk_push_warp hin
+      exact ⟨planeCount_toNat_le _ (by omega), mergeFixed_size _ _ _ _, by simp⟩
+    · exact hin
+  · split
+    · split
+      · apply opcodeOk_push_vignette hin
+        exact ⟨by simp, by simp⟩
+      · exact hin
+    · split
+      · split
+        · split
+          · rename_i hgain
+            apply opcodeOk_push_gainmap hin
+            constructor
+            · exact hgain.2.1
+            · rw [ByteArray.size_extract, Nat.min_eq_left, Nat.add_sub_cancel_left]
+              omega
+          · exact hin
+        · exact hin
+      · exact hin
+
+/-- The opcode worker preserves the content bundle. -/
+theorem go_opcodeOk (p : ByteArray) (l : UInt32) (num : Nat) :
+    ∀ (d pos off : Nat) (acc : ImageInfo), d = num - pos → OpcodeOk acc →
+      OpcodeOk (parseOpcodeListGo p l num pos off acc) := by
+  intro d
+  induction d with
+  | zero =>
+    intro pos off acc hd hin
+    unfold parseOpcodeListGo
+    split
+    · exact hin
+    · exact absurd hd (by omega)
+  | succ d ih =>
+    intro pos off acc hd hin
+    unfold parseOpcodeListGo
+    dsimp only
+    split
+    · exact hin
+    · split
+      · exact hin
+      · split
+        · exact hin
+        · rename_i hguard
+          have hb : off + 16 + (decU32 true p (off + 12)).toNat ≤ p.size := by
+            have h2 : ¬ off + 16 + (decU32 true p (off + 12)).toNat > p.size := by
+              intro hc
+              exact hguard (by simp [hc])
+            omega
+          exact ih (pos + 1) (off + 16 + (decU32 true p (off + 12)).toNat)
+            (applyOpcodeExtra p l (decU32 true p off) (off + 16)
+              (decU32 true p (off + 12)).toNat
+              (pushOpcode acc
+                { list := l, id := decU32 true p off, version := decU32 true p (off + 4),
+                  flags := decU32 true p (off + 8),
+                  params := p.extract (off + 16) (off + 16 + (decU32 true p (off + 12)).toNat) }))
+            (by omega)
+            (applyOpcodeExtra_preserves_opcodeOk p l _ _ _ hb _
+              (opcodeOk_pushOpcode acc _ hin))
+
+theorem parseOpcodeList_preserves_opcodeOk (l : UInt32) (p : ByteArray) (img : ImageInfo)
+    (hin : OpcodeOk img) : OpcodeOk (parseOpcodeList l p img) := by
+  unfold parseOpcodeList
+  dsimp only
+  split
+  · exact hin
+  · split
+    · exact hin
+    · exact go_opcodeOk p l (decU32 true p 0).toNat (decU32 true p 0).toNat 0 4 img rfl hin
+
 /-- Applying any DNG metadata tag preserves the fixed-capacity bundle: every
 fixed array is written through `mergeFixed`/`pad` (which yield exactly their
 capacity), and all other tags leave `cfa`/`raw` untouched. -/

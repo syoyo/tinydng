@@ -343,6 +343,10 @@ def applyOpcodeExtra (p : ByteArray) (listIndex : UInt32) (id : UInt32)
     else acc
   else acc
 
+/-- Push one parsed opcode onto an image's opcode array. -/
+def pushOpcode (acc : ImageInfo) (op : Opcode) : ImageInfo :=
+  { acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push op } }
+
 /-- One step of opcode parsing (recursive worker for `parseOpcodeList`). -/
 def parseOpcodeListGo (p : ByteArray) (listIndex : UInt32) (numOpcodes : Nat)
     (i pos : Nat) (acc : ImageInfo) : ImageInfo :=
@@ -358,7 +362,7 @@ def parseOpcodeListGo (p : ByteArray) (listIndex : UInt32) (numOpcodes : Nat)
           version := decU32 true p (pos + 4),
           flags := decU32 true p (pos + 8),
           params := p.extract off (off + nbytes) }
-      let acc := { acc with raw := { acc.raw with opcodes := acc.raw.opcodes.push op } }
+      let acc := pushOpcode acc op
       let acc := applyOpcodeExtra p listIndex op.id off nbytes acc
       parseOpcodeListGo p listIndex numOpcodes (i + 1) (off + nbytes) acc
 termination_by numOpcodes - i
