@@ -820,6 +820,43 @@ theorem decodeSegment_get (doc : Document) (img : ImageInfo) (out : Array UInt8)
       hwp).1 dy hdy dx hdx c hc hx hy (by simpa using hs) b hb'
 
 
+/-- With the geometry guards passing, `decodeImage` is the segment fold over
+the zero-filled output buffer. -/
+theorem decodeImage_fold (doc : Document) (img : ImageInfo)
+    (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
+      img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
+    (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
+    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
+      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
+    decodeImage doc img =
+      foldlMError (decodeSegment doc img) img.segments.toList
+        (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+          outBytesFor img.bitsPerSample.toNat) 0) := by
+  unfold decodeImage
+  rw [if_neg hgeom, if_neg hplanar, if_neg hbps, if_neg hbig]
+
+/-- A single-segment image decodes by applying `decodeSegment` to the
+zero-filled buffer. -/
+theorem decodeImage_single (doc : Document) (img : ImageInfo) (seg : Segment)
+    (hseg : img.segments.toList = [seg])
+    (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
+      img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
+    (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
+    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
+      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
+    decodeImage doc img =
+      decodeSegment doc img
+        (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+          outBytesFor img.bitsPerSample.toNat) 0) seg := by
+  rw [decodeImage_fold doc img hgeom hplanar hbps hbig, hseg]
+  simp only [foldlMError]
+  cases decodeSegment doc img
+    (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+      outBytesFor img.bitsPerSample.toNat) 0) seg <;> rfl
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
