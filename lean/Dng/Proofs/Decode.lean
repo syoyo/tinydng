@@ -725,6 +725,27 @@ theorem scatterBlock_size (out block : Array UInt8) (seg : Segment)
   · exact scatterBlockWith_size _ _ _ _ _ _ _ _ _ _ _
   · exact scatterBlockWith_size _ _ _ _ _ _ _ _ _ _ _
 
+/-- A successful segment decode is exactly the scatter of the decoded block
+into the output buffer. -/
+theorem decodeSegment_eq_scatter (doc : Document) (img : ImageInfo) (out : Array UInt8)
+    (seg : Segment) (block : Array UInt8)
+    (hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true))
+    (hplane : ¬ seg.plane.toNat ≥ img.samplesPerPixel.toNat)
+    (hb : decodeBlock doc img seg seg.w.toNat seg.h.toNat
+      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat) = .ok block) :
+    decodeSegment doc img out seg =
+      .ok (scatterBlock out block seg seg.w.toNat seg.h.toNat img.samplesPerPixel.toNat
+        (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+          else img.samplesPerPixel.toNat)
+        (outBytesFor img.bitsPerSample.toNat) img.width.toNat img.height.toNat
+        (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1)) := by
+  unfold decodeSegment
+  rw [if_neg hnz, if_neg hplane]
+  simp only [bind, Except.bind, pure, Except.pure]
+  rw [hb]
+
+
 theorem decodeSegment_size (doc : Document) (img : ImageInfo) (out : Array UInt8)
     (seg : Segment) {res : Array UInt8}
     (h : decodeSegment doc img out seg = .ok res) :
