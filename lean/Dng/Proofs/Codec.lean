@@ -81,6 +81,30 @@ theorem writeLE16_get (a : Array UInt8) (off v : Nat) (h : off + 1 < a.size) :
   · unfold writeLE16
     exact Array.getElem!_set!_self _ (off + 1) _ (by simpa [Array.size_set!] using h)
 
+/-- `writeLE32` writes exactly the four little-endian bytes. -/
+theorem writeLE32_get (a : Array UInt8) (off v : Nat) (h : off + 3 < a.size) :
+    (writeLE32 a off v)[off]! = UInt8.ofNat (v &&& 255) ∧
+    (writeLE32 a off v)[off + 1]! = UInt8.ofNat ((v >>> 8) &&& 255) ∧
+    (writeLE32 a off v)[off + 2]! = UInt8.ofNat ((v >>> 16) &&& 255) ∧
+    (writeLE32 a off v)[off + 3]! = UInt8.ofNat ((v >>> 24) &&& 255) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold writeLE32
+    rw [Array.getElem!_set!_ne _ (off + 3) off _ (by omega)]
+    rw [Array.getElem!_set!_ne _ (off + 2) off _ (by omega)]
+    rw [Array.getElem!_set!_ne _ (off + 1) off _ (by omega)]
+    exact Array.getElem!_set!_self _ off _ (by omega)
+  · unfold writeLE32
+    rw [Array.getElem!_set!_ne _ (off + 3) (off + 1) _ (by omega)]
+    rw [Array.getElem!_set!_ne _ (off + 2) (off + 1) _ (by omega)]
+    exact Array.getElem!_set!_self _ (off + 1) _ (by rw [Array.size_set!]; omega)
+  · unfold writeLE32
+    rw [Array.getElem!_set!_ne _ (off + 3) (off + 2) _ (by omega)]
+    exact Array.getElem!_set!_self _ (off + 2) _ (by
+      rw [Array.size_set!, Array.size_set!]; omega)
+  · unfold writeLE32
+    exact Array.getElem!_set!_self _ (off + 3) _ (by
+      rw [Array.size_set!, Array.size_set!, Array.size_set!]; omega)
+
 
 
 /-- Explicit specification of the shared little-endian 16-bit load kernel. -/
