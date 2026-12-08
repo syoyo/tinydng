@@ -158,6 +158,67 @@ private theorem foldl_preserves_size {α : Type} (l : List α)
     simp only [List.foldl_cons]
     rw [ih (f init x), hf init x]
 
+/-- Destination sample offset of the `(dy, dx, c)` block of a segment. -/
+def dstSample (seg : Segment) (planeSel : Nat → Nat) (w spp : Nat) (dy dx c : Nat) : Nat :=
+  (((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c)
+
+/-- Source offset of the `(dy, dx, c)` block. -/
+def srcOff (bw effSpp ob : Nat) (dy dx c : Nat) : Nat :=
+  ((dy * bw + dx) * effSpp + c) * ob
+
+theorem dstSample_lt (seg : Segment) (planeSel : Nat → Nat) {w spp dy dx c : Nat}
+    (hx : seg.x.toNat + dx < w) (hy : seg.y.toNat + dy < h) (hsel : planeSel c < spp) :
+    dstSample seg planeSel w spp dy dx c < w * h * spp := by
+  unfold dstSample
+  have h1 : seg.y.toNat + dy < h := hy
+  have h2 : seg.x.toNat + dx < w := hx
+  have h3 : (seg.y.toNat + dy) * w + (seg.x.toNat + dx) < h * w := by
+    have hm := Nat.mul_le_mul_right w (show seg.y.toNat + dy + 1 ≤ h by omega)
+    rw [Nat.succ_mul] at hm
+    omega
+  have h4 : ((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c < h * w * spp := by
+    have hm := Nat.mul_le_mul_right spp (show (seg.y.toNat + dy) * w + (seg.x.toNat + dx) + 1 ≤ h * w by omega)
+    rw [Nat.succ_mul] at hm
+    omega
+  have h5 : w * h * spp = h * w * spp := by rw [Nat.mul_comm w h]
+  omega
+
+theorem dstSample_inj (seg : Segment) (planeSel : Nat → Nat) {w spp effSpp : Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    {dy dy' dx dx' c c' : Nat}
+    (hc : c < effSpp) (hc' : c' < effSpp)
+    (h : dstSample seg planeSel w spp dy dx c = dstSample seg planeSel w spp dy' dx' c') :
+    c = c' := by
+  unfold dstSample at h
+  have h1 : planeSel c = planeSel c' := by
+    have h4 : ((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c =
+        ((seg.y.toNat + dy') * w + (seg.x.toNat + dx')) * spp + planeSel c' := h
+    have h5 : (((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c) % spp =
+        (((seg.y.toNat + dy') * w + (seg.x.toNat + dx')) * spp + planeSel c') % spp := by rw [h4]
+    rw [mul_add_mod', mul_add_mod', Nat.mod_eq_of_lt (hsel c hc),
+      Nat.mod_eq_of_lt (hsel c' hc')] at h5
+    exact h5
+  exact hseli c c' hc hc' h1
+
+end Dng
+
+namespace Dng
+
+/-- Two equal-length byte windows at distinct starts are disjoint. -/
+theorem range_disjoint {a b ob x : Nat} (h : a ≠ b) (hx : x < ob) :
+    a * ob + x < b * ob ∨ b * ob + ob ≤ a * ob + x := by
+  rcases Nat.lt_or_gt_of_ne h with hlt | hgt
+  · left
+    have hm := Nat.mul_le_mul_right ob (show a + 1 ≤ b by omega)
+    rw [Nat.succ_mul] at hm
+    omega
+  · right
+    have hm := Nat.mul_le_mul_right ob (show b + 1 ≤ a by omega)
+    rw [Nat.succ_mul] at hm
+    omega
+
+
 theorem copyBlockBytes_size (out block : Array UInt8) (dstOff srcOff ob : Nat) :
     (copyBlockBytes out block dstOff srcOff ob).size = out.size := by
   unfold copyBlockBytes
