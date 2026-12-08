@@ -1077,7 +1077,8 @@ theorem decodeSegment_step (doc : Document) (img : ImageInfo) (acc : Array UInt8
     (hwp : 0 < img.width.toNat)
     (hbsz : ∀ (o : SegOwns seg (planeSelF img seg) img.width.toNat img.height.toNat
         img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i),
-      o.src seg.w.toNat + outBytesFor img.bitsPerSample.toNat ≤ blk.size)
+      ((o.dy * seg.w.toNat + o.dx) * effSppF img + o.c) * outBytesFor img.bitsPerSample.toNat +
+        outBytesFor img.bitsPerSample.toNat ≤ blk.size)
     (o : SegOwns seg (planeSelF img seg) img.width.toNat img.height.toNat
       img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) :
     out[i]! = blk[o.src seg.w.toNat]! := by
@@ -1096,23 +1097,22 @@ theorem decodeSegment_step (doc : Document) (img : ImageInfo) (acc : Array UInt8
       · rw [if_pos h2]; omega
       · rw [if_neg h2]; omega
   have hres := decodeSegment_get doc img acc seg blk out hout hwp hnz (by omega) hb hdec
-    o.dy o.hdy o.dx o.hdx o.c o.hc o.hx o.hy (by
-      simpa [SegOwns.src, effSppF] using hbsz o) o.b o.hb
-  rw [o.hidx]
-  have hp : planeSelF img seg o.c =
+    o.dy o.hdy o.dx o.hdx o.c o.hc o.hx o.hy (hbsz o) o.b o.hb
+  obtain ⟨dy, dx, cc, bb, hdy, hdx, hcc, hx, hy, hbb, hidx⟩ := o
+  have hp : planeSelF img seg cc =
       (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
-        seg.plane.toNat else o.c) := by
+        seg.plane.toNat else cc) := by
     by_cases hh : img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1
     · simp [planeSelF, hh]
     · simp [planeSelF, hh]
-  have he : effSppF img =
-      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
-        else img.samplesPerPixel.toNat) := rfl
-  unfold dstSample
-  rw [hp]
-  unfold SegOwns.src
-  rw [he]
-  exact hres
+  have hidx' : i = (((seg.y.toNat + dy) * img.width.toNat + (seg.x.toNat + dx)) *
+        img.samplesPerPixel.toNat +
+        (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
+          seg.plane.toNat else cc)) * outBytesFor img.bitsPerSample.toNat + bb := by
+    rw [hidx]
+    unfold dstSample
+    rw [hp]
+  exact hidx'.symm ▸ hres
 
 
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
