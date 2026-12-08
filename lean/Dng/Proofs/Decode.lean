@@ -1065,6 +1065,56 @@ theorem effSppF_pos (img : ImageInfo) (h : 0 < img.samplesPerPixel.toNat) : 0 < 
   split <;> omega
 
 
+/-- The segment fold step sets covered destination bytes to the decoded block
+bytes. -/
+theorem decodeSegment_step (doc : Document) (img : ImageInfo) (acc : Array UInt8)
+    (seg : Segment) (out : Array UInt8) (blk : Array UInt8) (i : Nat)
+    (hout : img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+      outBytesFor img.bitsPerSample.toNat ≤ acc.size)
+    (hdec : decodeSegment doc img acc seg = .ok out)
+    (hb : decodeBlock doc img seg seg.w.toNat seg.h.toNat (effSppF img) = .ok blk)
+    (hplane : seg.plane.toNat < img.samplesPerPixel.toNat)
+    (hwp : 0 < img.width.toNat)
+    (hbsz : ∀ (o : SegOwns seg (planeSelF img seg) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i),
+      o.src seg.w.toNat + outBytesFor img.bitsPerSample.toNat ≤ blk.size)
+    (o : SegOwns seg (planeSelF img seg) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) :
+    out[i]! = blk[o.src seg.w.toNat]! := by
+  have hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true) := by
+    intro hc
+    rw [Bool.or_eq_true] at hc
+    rcases hc with hc | hc
+    · have := o.hdx; rw [beq_iff_eq] at hc; omega
+    · have := o.hdy; rw [beq_iff_eq] at hc; omega
+  have hob : 0 < outBytesFor img.bitsPerSample.toNat := by
+    unfold outBytesFor
+    by_cases h1 : img.bitsPerSample.toNat ≤ 8
+    · rw [if_pos h1]; omega
+    · rw [if_neg h1]
+      by_cases h2 : img.bitsPerSample.toNat ≤ 16
+      · rw [if_pos h2]; omega
+      · rw [if_neg h2]; omega
+  have hres := decodeSegment_get doc img acc seg blk out hout hwp hnz (by omega) hb hdec
+    o.dy o.hdy o.dx o.hdx o.c o.hc o.hx o.hy (by
+      simpa [SegOwns.src, effSppF] using hbsz o) o.b o.hb
+  rw [o.hidx]
+  have hp : planeSelF img seg o.c =
+      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
+        seg.plane.toNat else o.c) := by
+    by_cases hh : img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1
+    · simp [planeSelF, hh]
+    · simp [planeSelF, hh]
+  have he : effSppF img =
+      (if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+        else img.samplesPerPixel.toNat) := rfl
+  unfold dstSample
+  rw [hp]
+  unfold SegOwns.src
+  rw [he]
+  exact hres
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
