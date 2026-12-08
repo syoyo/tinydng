@@ -147,3 +147,33 @@ bash tests/check_no_sorry.sh
   `attribute [local irreducible] parseIFDEntries` so the loop hypothesis stays a
   clean `parseIFDEntries … = .ok …`), selected out of the anonymous hypotheses via
   `rename_i` + `first`. This closes the last P3.4 item.
+
+### Pass 6 (2026-12-08): P4.6 packed value-level unpack complete
+
+- Model: hoisted the packed branch's inline `let rec refill` and per-sample
+  step out of `unpackBlock` into named defs `packedRefill`/`packedSampleStep`,
+  then the per-row loop into `packedRowFold` (all behavior-identical;
+  dngunit packed checks + dngdiff colorchart and the 11 generated corpus
+  fixtures unchanged). `Proofs/Packed.lean` now points `packedRefill_spec`
+  at the model's function instead of a standalone restatement.
+- `Proofs/Packed.lean`: the complete value-level packed-sample chain, all
+  `sorry`-free:
+  - `bytesBE_lt`/`bytesBE_append` (big-endian run algebra);
+  - `packedRefill_stopped`/`packedRefill_bounds` (two refill iterations
+    always suffice for `bps ≤ 15` with `nb < bps + 8`);
+  - `div_mod_bits`/`div_shift8`/`pow256_eq2pow`/`mod_add_lt`/
+    `and_shift_mask`/`and_two_pow_mask` (bit-arithmetic helpers);
+  - `packedSample` + `packedSample_irrel` (the sample-value spec, K-free);
+  - `PackedInv`/`packedSampleStep_inv` (per-step invariant: the written
+    value is the sample's `packedSample` value, `nb < 8` after the step);
+  - `packed_row_fold` (per-row fold invariant + spec writes);
+  - `unpackBlock_packed_one_row` (single row) and
+    `unpackBlock_packed_eq_spec` (whole block) — the P4.6 endgame — via
+    `rows_eq_flat`/`rowstep_eq_flatstep`/`packedFlatStep`/
+    `flat_append_shift`/`foldl_congr_range`/`packed_row_K`/
+    `packedRowBytes_cover`/`ceilDiv8_ge`.
+- `tests/Unit.lean`: bps=5 and bps=11 regression checks alongside the
+  existing bps=1/4/12 ones.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` colorchart + real fixtures + 11/11
+  generated corpus matched, `dngfuzz` differential runs clean.

@@ -76,10 +76,27 @@ pipeline).
   store rewrites `writeLE16_eq`/`writeLE32_eq`/`writeLE16_be`/`writeLE32_be_eq`
   underlie them.
 - `Proofs/Packed.lean` (Phase 4 packed samples): the bit-refill invariant
-  `refill_spec` — after the MSB-first byte refill loop, `nb' = nb + 8·(rp'-rp)`
+  `packedRefill_spec` — after the MSB-first byte refill loop, `nb' = nb + 8·(rp'-rp)`
   and `bb' = bb·256^(rp'-rp) + bytesBE src (rp'-rp) rp` — via
-  `bytesBE_front`/`refill_rp_ge`.  This is the core building block for the
-  value-level 1..15-bit packed-sample specification.
+  `bytesBE_front`/`packedRefill_rp_ge`, plus the fuel bounds
+  `packedRefill_stopped`/`packedRefill_bounds` (`bps ≤ 15` and `nb < bps + 8`
+  make two iterations always sufficient).  The complete value-level
+  1..15-bit packed-sample specification:
+  - `packedSample` — the `bps`-bit MSB-first sample value of bits
+    `[p, p+bps)` of the row's big-endian byte run, independent of the
+    covering byte count (`packedSample_irrel`);
+  - `PackedInv`/`packedSampleStep_inv` — the per-step loop invariant: each
+    step writes the `packedSample` value of its sample (under `packedVal`
+    1-bit inversion), preserves the invariant, and leaves fewer than 8 bits
+    buffered;
+  - `packed_row_fold` — the per-row fold satisfies the invariant for every
+    sample and writes exactly the spec;
+  - `unpackBlock_packed_one_row` / `unpackBlock_packed_eq_spec` — the full
+    value-level unpack equalities (single row and whole block, rows
+    byte-aligned), via `rows_eq_flat`, `rowstep_eq_flatstep`,
+    `packedFlatStep`, `flat_append_shift`, `foldl_congr_range`,
+    `packed_row_K`, `bytesBE_lt`/`bytesBE_append`/`div_shift8`/`div_mod_bits`
+    and the `packedRefill` bounds.
 - `Proofs/Segments.lean`: `buildSegments_bounds` proves every segment from a
   successful `buildSegments` satisfies `offset + byteCount ≤ data.size`,
   via `buildTileSegments_bounds`/`buildStripSegments_bounds` and the

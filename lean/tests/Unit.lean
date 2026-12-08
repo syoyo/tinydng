@@ -51,6 +51,13 @@ def main : IO UInt32 := do
   let p1 := unpackBlock (ByteArray.mk #[0x80]) 8 1 1 1 false false
   failures := failures + (← check "packed bps1"
     (p1.toList == [1, 0, 0, 0, 0, 0, 0, 0]))
+  let p5 := unpackBlock (ByteArray.mk #[0xB4, 0x1A, 0x71]) 4 1 1 5 false false
+  failures := failures + (← check "packed bps5"
+    (p5.toList == [22, 16, 13, 7]))
+  let p11 := unpackBlock
+    (ByteArray.mk #[0x12, 0x34, 0x56, 0x78, 0x9A]) 3 1 1 11 false false
+  failures := failures + (← check "packed bps11"
+    (p11.toList == [0x91, 0x00, 0x15, 0x05, 0xF1, 0x04]))
   -- bps=16 LSB-first is a memcpy; bps=16 MSB-first swaps each pair.
   let p16 := unpackBlock (ByteArray.mk #[0x12, 0x34]) 1 1 1 16 false false
   failures := failures + (← check "bps16 le"

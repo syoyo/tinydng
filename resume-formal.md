@@ -1,6 +1,6 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-08 (progress pass 6 — P3.4 complete, P4.6 foundation done)
+Last updated: 2026-12-08 (progress pass 6 — P3.4 and P4.6 complete)
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 
@@ -53,10 +53,14 @@ Completed and integrated (all `sorry`-free, `lake build` green, 95 jobs):
   field-projection lemmas so `applyDngTag_preserves_metaOk` survives). The
   standalone proofs reached ~7 GB RSS in an earlier scratch, over budget —
   split per record-kind into small modules.
-- P4.6 packed 1..15-bit value-level unpack — foundation proven
-  (`Proofs/Packed.lean`: `refill_spec`, `bytesBE_front`, `refill_rp_ge`);
-  remaining: `topBits`/`readBits` bridge, per-sample induction, one-row and
-  full-block equalities.
+
+P4.6 (packed 1..15-bit value-level unpack) is **complete** (pass 6): the
+model's packed branch is hoisted into `packedRefill`/`packedSampleStep`/
+`packedRowFold`, and `Proofs/Packed.lean` proves the full chain —
+`packedRefill_spec`/`_bounds`, `packedSample(_irrel)`, `PackedInv`/
+`packedSampleStep_inv`, `packed_row_fold`, `unpackBlock_packed_one_row`,
+`unpackBlock_packed_eq_spec` — all `sorry`-free, with bps=5/11 unit
+regressions added.
 
 ---
 
