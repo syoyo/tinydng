@@ -247,3 +247,18 @@ bash tests/check_no_sorry.sh
   colorchart + 11/11 generated corpus matched. `dngfuzz` stops at the absent
   external `tests/corpus/tests_data/*` fixtures exactly as documented before
   (pre-existing corpus gap, not a regression).
+
+### Pass 10 (2026-12-09): document-level OpcodeOk, predictor unit regressions, copy value spec
+
+- `Proofs/Metadata.lean`: lifted the opcode content bundle to the full
+  document parse, mirroring the `MetaOk` chain: `opcodeOk_of_eq` (the bundle
+  only depends on the gainmap/warp/vignette arrays), `opcodeOk_setSegs`,
+  `forIn_opcodeOk_gen`, `applyDngTag_preserves_opcodeOk`,
+  `parseExifInto_preserves_opcodeOk`, `applyEntry_preserves_opcodeOk`,
+  `parseIFD_opcodeOk`.
+- `tests/Unit.lean`: predictor regression checks pinning the value specs
+  (`unpredictH` 8/16/32-bit, `unpredictFP` 2/4-byte); all pass.
+- `Proofs/Decode.lean`: `copyBlockBytes_get` — the block copy writes exactly
+  `ob` bytes at the destination offsets and leaves every other byte alone.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` colorchart + 11/11 generated corpus.

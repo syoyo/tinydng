@@ -111,6 +111,47 @@ theorem copyBlockBytes_size (out block : Array UInt8) (dstOff srcOff ob : Nat) :
   intro a b
   simp [Array.size_set!]
 
+/-- `copyBlockBytes` copies exactly `ob` bytes from `srcOff` to `dstOff`
+(inside the destination buffer) and leaves everything else alone. -/
+theorem copyBlockBytes_get (out block : Array UInt8) (dstOff srcOff ob : Nat)
+    (h : dstOff + ob ≤ out.size) :
+    (∀ b < ob, (copyBlockBytes out block dstOff srcOff ob)[dstOff + b]! = block[srcOff + b]!) ∧
+    (∀ i, (i < dstOff ∨ dstOff + ob ≤ i) →
+      (copyBlockBytes out block dstOff srcOff ob)[i]! = out[i]!) := by
+  unfold copyBlockBytes
+  have hmain : ∀ B ≤ ob,
+      (∀ b < B, ((List.range B).foldl
+        (fun out b => out.set! (dstOff + b) block[srcOff + b]!) out)[dstOff + b]! =
+          block[srcOff + b]!) ∧
+      (∀ i, (i < dstOff ∨ dstOff + B ≤ i) →
+        ((List.range B).foldl
+          (fun out b => out.set! (dstOff + b) block[srcOff + b]!) out)[i]! = out[i]!) ∧
+      ((List.range B).foldl
+          (fun out b => out.set! (dstOff + b) block[srcOff + b]!) out).size = out.size := by
+    intro B
+    induction B with
+    | zero =>
+      intro _
+      exact ⟨fun b hb => absurd hb (by omega), fun i _ => rfl, rfl⟩
+    | succ B ih =>
+      intro hB
+      obtain ⟨hdone, honly, hsz⟩ := ih (by omega)
+      rw [List.range_succ, List.foldl_append]
+      simp only [List.foldl_cons, List.foldl_nil]
+      refine ⟨?_, ?_, ?_⟩
+      · intro b hb
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hb with hb | rfl
+        · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
+          exact hdone b hb
+        · rw [Array.getElem!_set!_self _ _ _ (by rw [hsz]; omega)]
+      · intro i hi
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
+        exact honly i (by omega)
+      · rw [Array.size_set!]
+        exact hsz
+  exact ⟨(hmain ob (by omega)).1, (hmain ob (by omega)).2.1⟩
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by

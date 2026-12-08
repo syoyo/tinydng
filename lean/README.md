@@ -71,7 +71,10 @@ pipeline).
   opcode's `params` by the payload; and the `OpcodeOk` bundle
   (`applyOpcodeExtra_preserves_opcodeOk`, `parseOpcodeList_preserves_opcodeOk`)
   bounds gainmap items (`maxGainmapItems`, `pixels.size = pixelCount * 4`),
-  warp planes/coefficients/centre, and vignette terms/centre.
+  warp planes/coefficients/centre, and vignette terms/centre. The bundle is
+  lifted to the full document parse (`parseIFD_opcodeOk`, via
+  `applyDngTag_preserves_opcodeOk`, `parseExifInto_preserves_opcodeOk`,
+  `applyEntry_preserves_opcodeOk` and `forIn_opcodeOk_gen`).
 - `Proofs/Unpack.lean` (Phase 4 value-level unpack): the bps=32, 16 and packed
   byte-extraction results `uint8_ofNat_shift24(_and)`, `uint8_ofNat_shift8_32`,
   `uint8_ofNat_shift16_32`, `uint8_ofNat_low`; single-sample
@@ -186,7 +189,9 @@ pipeline).
   `decodeDynamic_size_le`, `decodeBlocksStep_size`/`decodeBlocks_size_le`,
   and `inflateZlib_size_le` bound every successful zlib/DEFLATE decode by
   its output cap.
-- `Proofs/Decode.lean`: `copyBlockBytes_size`, `scatterBlock_size`,
+- `Proofs/Decode.lean`: `copyBlockBytes_size`, `copyBlockBytes_get` (the
+  block copy writes exactly `ob` bytes at the destination and nothing else),
+  `scatterBlock_size`,
   `decodeSegment_size`, and `decodeImage_size` prove that block scattering
   and the whole-image segment fold preserve the exact output size.
 
