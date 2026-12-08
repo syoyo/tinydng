@@ -48,6 +48,7 @@ theorem unpackBlock_size (src : ByteArray) (bw bh spp bps : Nat) (bigEndian inve
         · exact foldl_preserves_size _ _ (fun a _ => writeLE32_size _ _ _) out
         · apply foldl_packed_preserves_size
           intro st s
+          unfold packedSampleStep
           dsimp only
           split <;> simp [writeLE16_size]
 

@@ -41,6 +41,33 @@ def writeLE32 (a : Array UInt8) (off v : Nat) : Array UInt8 :=
   let a := a.set! (off + 2) (UInt8.ofNat ((v >>> 16) &&& 255))
   a.set! (off + 3) (UInt8.ofNat ((v >>> 24) &&& 255))
 
+/-- Bit-buffer refill for the packed branch: load whole source bytes
+MSB-first until at least `bps` bits are buffered, at most `fuel` times.
+`(rp, bb, nb)` is the result triple. -/
+def packedRefill (src : ByteArray) (bps : Nat) :
+    Nat → Nat → Nat → Nat → Nat × Nat × Nat
+  | 0, rp, bb, nb => (rp, bb, nb)
+  | f + 1, rp, bb, nb =>
+    if nb >= bps then (rp, bb, nb)
+    else packedRefill src bps f (rp + 1) (bb * 256 + src[rp]!.toNat) (nb + 8)
+termination_by fuel _ _ _ => fuel
+
+/-- One packed-sample loop step: refill the bit buffer, extract the top
+`bps` bits as the sample value, then consume them.  `st` is the loop state
+`(out, rp, bb, nb)`; `ob` is the output bytes per sample. -/
+def packedSampleStep (src : ByteArray) (bps rowOut ob : Nat) (invert1bit : Bool)
+    (st : Array UInt8 × Nat × Nat × Nat) (s : Nat) : Array UInt8 × Nat × Nat × Nat :=
+  let (out, rp, bb, nb) := st
+  let (rp, bb, nb) := packedRefill src bps 4 rp bb nb
+  let v := (bb >>> (nb - bps)) &&& ((1 <<< bps) - 1)
+  let nb := nb - bps
+  let bb := bb &&& ((1 <<< nb) - 1)
+  let v := if invert1bit && bps == 1 then (if v == 1 then 0 else 255) else v
+  let out :=
+    if ob == 1 then out.set! (rowOut + s) (UInt8.ofNat v)
+    else writeLE16 out (rowOut + s * 2) v
+  (out, rp, bb, nb)
+
 /-- Unpack one `bw x bh` block of stored sample bytes into the decoded
 sample layout used by the C implementation. -/
 def unpackBlock (src : ByteArray) (bw bh spp bps : Nat) (bigEndian : Bool)
@@ -78,26 +105,9 @@ def unpackBlock (src : ByteArray) (bw bh spp bps : Nat) (bigEndian : Bool)
         writeLE32 out (rowOut + s * 4) v) out
     else
       -- Packed MSB-first samples (1..15 bits), rows byte-aligned.
-      let st := (List.range rowSamples).foldl
-        (fun (st : Array UInt8 × Nat × Nat × Nat) s =>
-          let (out, rp, bb, nb) := st
-          let rec refill (fuel rp bb nb : Nat) : Nat × Nat × Nat :=
-            match fuel with
-            | 0 => (rp, bb, nb)
-            | f + 1 =>
-              if nb >= bps then (rp, bb, nb)
-              else refill f (rp + 1) (bb * 256 + src[rp]!.toNat) (nb + 8)
-          let (rp, bb, nb) := refill 4 rp bb nb
-          let v := (bb >>> (nb - bps)) &&& ((1 <<< bps) - 1)
-          let nb := nb - bps
-          let bb := bb &&& ((1 <<< nb) - 1)
-          let v := if invert1bit && bps == 1 then (if v == 1 then 0 else 255) else v
-          let out :=
-            if ob == 1 then out.set! (rowOut + s) (UInt8.ofNat v)
-            else writeLE16 out (rowOut + s * 2) v
-          (out, rp, bb, nb))
-        (out, rowSrc, 0, 0)
-      st.1) out0
+      ((List.range rowSamples).foldl
+        (fun st s => packedSampleStep src bps rowOut ob invert1bit st s)
+        (out, rowSrc, 0, 0)).1) out0
 
 /-- TIFF predictor 2 (horizontal differencing), byte-wise on the decoded
 sample layout. -/
