@@ -422,6 +422,37 @@ theorem scatterC_spec (planeSel : Nat → Nat) (out block : Array UInt8) (seg : 
         exact honly i (fun c hc hx hy hs b hb => hi c (by omega) hx hy hs b hb)
 
 
+theorem dstSample_inj_dy (seg : Segment) (planeSel : Nat → Nat) {w spp effSpp : Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w)
+    {dy dy' dx dx' c c' : Nat} (hc : c < effSpp) (hc' : c' < effSpp)
+    (hx : seg.x.toNat + dx < w) (hx' : seg.x.toNat + dx' < w)
+    (h : dstSample seg planeSel w spp dy dx c = dstSample seg planeSel w spp dy' dx' c') :
+    dy = dy' := by
+  unfold dstSample at h
+  have h1 : planeSel c = planeSel c' := by
+    have h5 : (((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c) % spp =
+        (((seg.y.toNat + dy') * w + (seg.x.toNat + dx')) * spp + planeSel c') % spp := by rw [h]
+    rw [mul_add_mod', mul_add_mod', Nat.mod_eq_of_lt (hsel c hc),
+      Nat.mod_eq_of_lt (hsel c' hc')] at h5
+    exact h5
+  have h2 : c = c' := hseli c c' hc hc' h1
+  subst h2
+  have hmul : ((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp =
+      ((seg.y.toNat + dy') * w + (seg.x.toNat + dx')) * spp := by
+    have := h
+    omega
+  have hp : 0 < spp := Nat.lt_of_le_of_lt (Nat.zero_le _) (hsel c hc)
+  have h3 := Nat.mul_right_cancel hp hmul
+  have h4 : (seg.y.toNat + dy) = ((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) / w := by
+    rw [mul_add_div' _ _ _ hw, Nat.div_eq_of_lt hx, Nat.add_zero]
+  have h5 : (seg.y.toNat + dy') = ((seg.y.toNat + dy') * w + (seg.x.toNat + dx')) / w := by
+    rw [mul_add_div' _ _ _ hw, Nat.div_eq_of_lt hx', Nat.add_zero]
+  rw [h3] at h4
+  omega
+
+
 /-- Row-level scatter invariant: after `DX` column blocks of row `dy`, every
 copied channel of every copied column sits at its destination range, and
 nothing else has moved. -/
