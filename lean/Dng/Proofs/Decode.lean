@@ -1027,6 +1027,44 @@ theorem decodeImage_single_get (doc : Document) (img : ImageInfo) (seg : Segment
     hwp hnz hplane hb h
 
 
+/-- Effective samples per pixel used by the segment decoder. -/
+def effSppF (img : ImageInfo) : Nat :=
+  if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then 1
+  else img.samplesPerPixel.toNat
+
+/-- Sample selector used by the segment decoder. -/
+def planeSelF (img : ImageInfo) (seg : Segment) : Nat → Nat :=
+  if img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1 then
+    (fun _ => seg.plane.toNat)
+  else fun c => c
+
+theorem planeSelF_lt (img : ImageInfo) (seg : Segment) (hplane : seg.plane.toNat < img.samplesPerPixel.toNat) :
+    ∀ c < effSppF img, planeSelF img seg c < img.samplesPerPixel.toNat := by
+  intro c hc
+  by_cases hp : img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1
+  · rw [effSppF, if_pos hp] at hc
+    rw [planeSelF, if_pos hp]
+    exact hplane
+  · rw [effSppF, if_neg hp] at hc
+    rw [planeSelF, if_neg hp]
+    exact hc
+
+theorem planeSelF_inj (img : ImageInfo) (seg : Segment) :
+    ∀ c c', c < effSppF img → c' < effSppF img →
+      planeSelF img seg c = planeSelF img seg c' → c = c' := by
+  intro c c' hc hc' he
+  by_cases hp : img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1
+  · rw [planeSelF, if_pos hp] at he
+    rw [effSppF, if_pos hp] at hc hc'
+    omega
+  · rw [planeSelF, if_neg hp] at he
+    exact he
+
+theorem effSppF_pos (img : ImageInfo) (h : 0 < img.samplesPerPixel.toNat) : 0 < effSppF img := by
+  unfold effSppF
+  split <;> omega
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
