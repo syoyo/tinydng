@@ -742,6 +742,62 @@ theorem scatterBlockWith_get (planeSel : Nat → Nat) (out block : Array UInt8) 
   exact ⟨hmain.1, hmain.2.1⟩
 
 
+/-- Full destination injectivity: equal destination samples force the same
+block coordinates. -/
+theorem dstSample_inj_full (seg : Segment) (planeSel : Nat → Nat) {w spp effSpp : Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w) {dy dy' dx dx' c c' : Nat}
+    (hc : c < effSpp) (hc' : c' < effSpp)
+    (hx : seg.x.toNat + dx < w) (hx' : seg.x.toNat + dx' < w)
+    (h : dstSample seg planeSel w spp dy dx c = dstSample seg planeSel w spp dy' dx' c') :
+    dy = dy' ∧ dx = dx' ∧ c = c' := by
+  have hc_eq : c = c' := dstSample_inj (w := w) (spp := spp) (effSpp := effSpp)
+    seg planeSel hsel hseli hc hc' h
+  subst hc_eq
+  have hdy : dy = dy' := dstSample_inj_dy (w := w) (spp := spp) (effSpp := effSpp)
+    seg planeSel hsel hseli hw hc hc hx hx' h
+  subst hdy
+  have hdx : dx = dx' := dstSample_inj_dx (w := w) (spp := spp) (effSpp := effSpp)
+    seg planeSel hsel hseli hc hc h
+  exact ⟨rfl, hdx, rfl⟩
+
+/-- Two destination bytes of the same segment that coincide have the same
+source byte (the destination map is injective). -/
+theorem segSrc_eq {bw spp effSpp ob w : Nat} {seg : Segment} {planeSel : Nat → Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w) (hob : 0 < ob)
+    {dy1 dx1 c1 b1 dy2 dx2 c2 b2 : Nat}
+    (hc1 : c1 < effSpp) (hc2 : c2 < effSpp)
+    (hx1 : seg.x.toNat + dx1 < w) (hx2 : seg.x.toNat + dx2 < w)
+    (hb1 : b1 < ob) (hb2 : b2 < ob)
+    (h : dstSample seg planeSel w spp dy1 dx1 c1 * ob + b1 =
+        dstSample seg planeSel w spp dy2 dx2 c2 * ob + b2) :
+    ((dy1 * bw + dx1) * effSpp + c1) * ob + b1 =
+      ((dy2 * bw + dx2) * effSpp + c2) * ob + b2 := by
+  have hb : b1 = b2 := by
+    have h1 : b1 = (dstSample seg planeSel w spp dy1 dx1 c1 * ob + b1) % ob := by
+      rw [mul_add_mod', Nat.mod_eq_of_lt hb1]
+    have h2 : b2 = (dstSample seg planeSel w spp dy2 dx2 c2 * ob + b2) % ob := by
+      rw [mul_add_mod', Nat.mod_eq_of_lt hb2]
+    rw [h] at h1
+    omega
+  have hd : dstSample seg planeSel w spp dy1 dx1 c1 =
+      dstSample seg planeSel w spp dy2 dx2 c2 := by
+    have h3 : (ob * dstSample seg planeSel w spp dy1 dx1 c1 + b1) / ob =
+        (ob * dstSample seg planeSel w spp dy2 dx2 c2 + b2) / ob := by
+      rw [Nat.mul_comm ob, Nat.mul_comm ob, h]
+    rw [Nat.mul_add_div hob, Nat.mul_add_div hob, Nat.div_eq_of_lt hb1,
+      Nat.div_eq_of_lt hb2, Nat.add_zero, Nat.add_zero] at h3
+    exact h3
+  obtain ⟨hdy, hdx, hc⟩ := dstSample_inj_full seg planeSel hsel hseli hw hc1 hc2 hx1 hx2 hd
+  subst hdy
+  subst hdx
+  subst hc
+  rw [hb]
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
