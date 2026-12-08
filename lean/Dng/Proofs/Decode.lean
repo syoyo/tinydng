@@ -135,43 +135,45 @@ theorem decodeBlockStored_size {doc : Document} {img : ImageInfo} {seg : Segment
 index sets: bytes owned by a step are set to that step's value, everything
 else is preserved. -/
 theorem foldlMError_tracks {α : Type} (f : Array UInt8 → α → Except Error (Array UInt8))
-    (Owns : α → Nat → Prop) (Val : α → Nat → UInt8) :
+    (Owns : α → Nat → Prop) (Val : α → Nat → UInt8) (N : Nat)
+    (hstepsz : ∀ acc x out, f acc x = .ok out → out.size = acc.size) :
     ∀ (l : List α)
       (hnodup : l.Nodup)
       (hdisj : ∀ x ∈ l, ∀ y ∈ l, x ≠ y → ∀ i, Owns x i → ¬ Owns y i)
-      (hstep : ∀ acc x out, f acc x = .ok out → ∀ i, Owns x i → out[i]! = Val x i)
-      (hkeep : ∀ acc x out, f acc x = .ok out → ∀ i, ¬ Owns x i → out[i]! = acc[i]!)
-      (acc out : Array UInt8), foldlMError f l acc = .ok out →
+      (hstep : ∀ acc x out, acc.size = N → f acc x = .ok out → ∀ i, Owns x i → out[i]! = Val x i)
+      (hkeep : ∀ acc x out, acc.size = N → f acc x = .ok out → ∀ i, ¬ Owns x i → out[i]! = acc[i]!)
+      (acc out : Array UInt8), acc.size = N → foldlMError f l acc = .ok out →
       (∀ x ∈ l, ∀ i, Owns x i → out[i]! = Val x i) ∧
-      (∀ i, (∀ x ∈ l, ¬ Owns x i) → out[i]! = acc[i]!) := by
+      (∀ i, (∀ x ∈ l, ¬ Owns x i) → out[i]! = acc[i]!) ∧
+      out.size = N := by
   intro l
   induction l with
   | nil =>
-    intro _ _ _ _ acc out h
+    intro _ _ _ _ acc out hacc h
     simp only [foldlMError, Except.ok.injEq] at h
     subst h
-    exact ⟨fun x hx => absurd hx (by simp), fun i _ => rfl⟩
+    exact ⟨fun x hx => absurd hx (by simp), fun i _ => rfl, hacc⟩
   | cons x0 xs ih =>
-    intro hnodup hdisj hstep hkeep acc out h
+    intro hnodup hdisj hstep hkeep acc out hacc h
     rw [List.nodup_cons] at hnodup
     obtain ⟨hnot, hnod⟩ := hnodup
     simp only [foldlMError, bind, Except.bind] at h
     obtain ⟨mid, hmid, hrest⟩ := except_bind_ok h
-    obtain ⟨hval, hout⟩ := ih hnod
+    have hmidN : mid.size = N := by rw [hstepsz _ _ _ hmid]; exact hacc
+    obtain ⟨hval, hout, hsize⟩ := ih hnod
       (fun x hx y hy => hdisj x (by simp [hx]) y (by simp [hy]))
-      hstep hkeep mid out hrest
-    constructor
+      hstep hkeep mid out hmidN hrest
+    refine ⟨?_, ?_, hsize⟩
     · intro x hx i hi
       rcases List.mem_cons.mp hx with heq | hx
       · have hi0 : Owns x0 i := heq ▸ hi
         rw [hout i (fun x hx => hdisj x0 (by simp) x (by simp [hx])
           (fun hh => hnot (hh.symm ▸ hx)) i hi0), show Val x i = Val x0 i by rw [heq]]
-        exact hstep acc x0 mid hmid i hi0
+        exact hstep acc x0 mid hacc hmid i hi0
       · exact hval x hx i hi
     · intro i hi
       rw [hout i (fun x hx => hi x (by simp [hx]))]
-      exact hkeep acc x0 mid hmid i (fun h0 => hi x0 (by simp) h0)
-
+      exact hkeep acc x0 mid hacc hmid i (fun h0 => hi x0 (by simp) h0)
 
 private theorem foldlMError_size {α : Type} (f : Array UInt8 → α → Except Error (Array UInt8))
     (hf : ∀ acc x out, f acc x = .ok out → out.size = acc.size) :
