@@ -1115,6 +1115,65 @@ theorem decodeSegment_step (doc : Document) (img : ImageInfo) (acc : Array UInt8
   exact hidx'.symm ▸ hres
 
 
+/-- Bytes outside a segment's owned set are preserved by its decode. -/
+theorem decodeSegment_keep (doc : Document) (img : ImageInfo) (acc : Array UInt8)
+    (seg : Segment) (res : Array UInt8) (i : Nat)
+    (hout : img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
+      outBytesFor img.bitsPerSample.toNat ≤ acc.size)
+    (hdec : decodeSegment doc img acc seg = .ok res)
+    (hplane : seg.plane.toNat < img.samplesPerPixel.toNat)
+    (hwp : 0 < img.width.toNat)
+    (hnot : ∀ (o : SegOwns seg (planeSelF img seg) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i), False) :
+    res[i]! = acc[i]! := by
+  unfold decodeSegment at hdec
+  simp only [bind, Except.bind, pure, Except.pure] at hdec
+  split at hdec
+  · simp only [Except.ok.injEq] at hdec
+    subst hdec
+    rfl
+  · split at hdec
+    · simp [decodeFail, throw] at hdec
+    · obtain ⟨block, _hb, hres⟩ := except_bind_ok hdec
+      simp only [pure, Except.pure, Except.ok.injEq] at hres
+      subst hres
+      unfold scatterBlock
+      split
+      · rename_i hpl
+        have hsel_lt : ∀ c < 1, (fun _ => seg.plane.toNat) c < img.samplesPerPixel.toNat := by
+          intro c hc
+          exact hplane
+        have hsel_inj : ∀ c c', c < 1 → c' < 1 →
+            (fun _ => seg.plane.toNat) c = (fun _ => seg.plane.toNat) c' → c = c' := by
+          intro c c' hc hc' _
+          omega
+        exact (scatterBlockWith_get (fun _ => seg.plane.toNat) acc block seg seg.w.toNat seg.h.toNat
+          img.samplesPerPixel.toNat 1 (outBytesFor img.bitsPerSample.toNat)
+          img.width.toNat img.height.toNat hout hsel_lt hsel_inj hwp).2 i
+          (fun dy hdy dx hdx c hc hx hy hs b hb => by
+            intro he
+            have he' : i = dstSample seg (planeSelF img seg) img.width.toNat
+                img.samplesPerPixel.toNat dy dx c * outBytesFor img.bitsPerSample.toNat + b := by
+              simpa [planeSelF, hpl] using he
+            exact hnot ⟨dy, dx, c, b, hdy, hdx, by rw [effSppF, if_pos hpl]; exact hc, hx, hy, hb, he'⟩)
+      · rename_i hpl
+        have hsel_lt : ∀ c < img.samplesPerPixel.toNat,
+            (fun c => c) c < img.samplesPerPixel.toNat := fun c hc => hc
+        have hsel_inj : ∀ c c', c < img.samplesPerPixel.toNat →
+            c' < img.samplesPerPixel.toNat → (fun c => c) c = (fun c => c) c' → c = c' :=
+          fun c c' _ _ he => he
+        exact (scatterBlockWith_get (fun c => c) acc block seg seg.w.toNat seg.h.toNat
+          img.samplesPerPixel.toNat img.samplesPerPixel.toNat
+          (outBytesFor img.bitsPerSample.toNat)
+          img.width.toNat img.height.toNat hout hsel_lt hsel_inj hwp).2 i
+          (fun dy hdy dx hdx c hc hx hy hs b hb => by
+            intro he
+            have he' : i = dstSample seg (planeSelF img seg) img.width.toNat
+                img.samplesPerPixel.toNat dy dx c * outBytesFor img.bitsPerSample.toNat + b := by
+              simpa [planeSelF, hpl] using he
+            exact hnot ⟨dy, dx, c, b, hdy, hdx, by rw [effSppF, if_neg hpl]; exact hc, hx, hy, hb, he'⟩)
+
+
 theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     (h : decodeImage doc img = .ok out) :
     out.size = img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
