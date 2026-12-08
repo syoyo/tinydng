@@ -165,6 +165,49 @@ theorem copyBlockBytes_size (out block : Array UInt8) (dstOff srcOff ob : Nat) :
   intro a b
   simp [Array.size_set!]
 
+/-- Uncompressed `decodeBlockStored`: on success the result is the TIFF
+predictor applied to the unpacked segment bytes. -/
+theorem decodeBlockStored_none {doc : Document} {img : ImageInfo} {seg : Segment}
+    {bw bh spp : Nat} {blk : Array UInt8}
+    (h : decodeBlockStored doc img seg bw bh spp = .ok blk)
+    (hcomp : img.compression = 1)
+    (h2 : (img.predictor == 2) = true → img.sampleFormat ≠ 3)
+    (h3 : (img.predictor == 3) = true → (img.sampleFormat == 3) = true)
+    (hbounds : seg.offset.toNat + (if img.bitsPerSample.toNat == 8 ||
+        img.bitsPerSample.toNat == 16 || img.bitsPerSample.toNat == 32 then
+          bw * spp * (img.bitsPerSample.toNat / 8) * bh
+        else packedRowBytes bw spp img.bitsPerSample.toNat * bh) ≤ doc.data.size) :
+    blk = applyPredictor img
+      (unpackBlock (doc.data.extract seg.offset.toNat (seg.offset.toNat + (if
+          img.bitsPerSample.toNat == 8 || img.bitsPerSample.toNat == 16 ||
+          img.bitsPerSample.toNat == 32 then bw * spp * (img.bitsPerSample.toNat / 8) * bh
+          else packedRowBytes bw spp img.bitsPerSample.toNat * bh)))
+        bw bh spp img.bitsPerSample.toNat doc.bigEndian false) bw bh spp := by
+  unfold decodeBlockStored at h
+  rw [hcomp] at h
+  simp only [bind, pure, Except.bind, decodeFail] at h
+  by_cases hbc : seg.byteCount.toNat < (if img.bitsPerSample.toNat == 8 ||
+      img.bitsPerSample.toNat == 16 || img.bitsPerSample.toNat == 32 then
+        bw * spp * (img.bitsPerSample.toNat / 8) * bh
+      else packedRowBytes bw spp img.bitsPerSample.toNat * bh)
+  · rw [if_pos hbc] at h
+    cases h
+  · rw [if_neg hbc] at h
+    obtain ⟨src, hsrc, htail⟩ := except_bind_ok h
+    unfold segmentInput at hsrc
+    have hb1 : ¬ seg.offset.toNat > doc.data.size := by omega
+    have hb2 : ¬ (if img.bitsPerSample.toNat == 8 || img.bitsPerSample.toNat == 16 ||
+          img.bitsPerSample.toNat == 32 then bw * spp * (img.bitsPerSample.toNat / 8) * bh
+          else packedRowBytes bw spp img.bitsPerSample.toNat * bh) >
+        doc.data.size - seg.offset.toNat := by omega
+    rw [if_neg (by
+      rw [Bool.or_eq_true, decide_eq_true_eq, decide_eq_true_eq, not_or]
+      exact ⟨hb1, hb2⟩)] at hsrc
+    simp only [pure, Except.pure, Except.ok.injEq] at hsrc
+    subst hsrc
+    exact decodeBlockStored_tail_value doc img bw bh spp _ _ blk htail h2 h3
+
+
 /-- `copyBlockBytes` copies exactly `ob` bytes from `srcOff` to `dstOff`
 (inside the destination buffer) and leaves everything else alone. -/
 theorem copyBlockBytes_get (out block : Array UInt8) (dstOff srcOff ob : Nat)
