@@ -107,6 +107,24 @@ theorem writeLE32_get (a : Array UInt8) (off v : Nat) (h : off + 3 < a.size) :
 
 
 
+/-- Reading a byte outside the two bytes `writeLE16` wrote returns the original. -/
+theorem writeLE16_get_ne (a : Array UInt8) (off v i : Nat)
+    (h0 : i ≠ off) (h1 : i ≠ off + 1) : (writeLE16 a off v)[i]! = a[i]! := by
+  unfold writeLE16
+  rw [Array.getElem!_set!_ne _ (off + 1) i _ (by omega),
+    Array.getElem!_set!_ne _ off i _ (by omega)]
+
+/-- Reading a byte outside the four bytes `writeLE32` wrote returns the original. -/
+theorem writeLE32_get_ne (a : Array UInt8) (off v i : Nat)
+    (h0 : i ≠ off) (h1 : i ≠ off + 1) (h2 : i ≠ off + 2) (h3 : i ≠ off + 3) :
+    (writeLE32 a off v)[i]! = a[i]! := by
+  unfold writeLE32
+  rw [Array.getElem!_set!_ne _ (off + 3) i _ (by omega),
+    Array.getElem!_set!_ne _ (off + 2) i _ (by omega),
+    Array.getElem!_set!_ne _ (off + 1) i _ (by omega),
+    Array.getElem!_set!_ne _ off i _ (by omega)]
+
+
 /-- Explicit specification of the shared little-endian 16-bit load kernel. -/
 def readLE16Spec (a : Array UInt8) (off : Nat) : Nat :=
   (a[off]!.toNat) ||| (a[off + 1]!.toNat <<< 8)
