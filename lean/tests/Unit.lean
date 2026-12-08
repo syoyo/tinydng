@@ -37,6 +37,21 @@ def main : IO UInt32 := do
   failures := failures + (← check "extendSign positive" (extendSign 5 3 == 5))
   failures := failures + (← check "readLE16"
     (readLE16 #[0x34, 0x12] 0 == 0x1234))
+  -- Predictor 2 (horizontal differencing): running masked sums per track.
+  failures := failures + (← check "unpredictH 8-bit"
+    ((unpredictH (#[1, 2, 3, 4] : Array UInt8) 4 1 1 1).toList == [1, 3, 6, 10]))
+  failures := failures + (← check "unpredictH 16-bit"
+    ((unpredictH (#[0x34, 0x12, 0x01, 0x00] : Array UInt8) 2 1 1 2).toList ==
+      [0x34, 0x12, 0x35, 0x12]))
+  failures := failures + (← check "unpredictH 32-bit"
+    ((unpredictH (#[1, 0, 0, 0, 2, 0, 0, 0] : Array UInt8) 2 1 1 4).toList ==
+      [1, 0, 0, 0, 3, 0, 0, 0]))
+  -- Predictor 3: strided byte accumulation then byte-plane transpose.
+  failures := failures + (← check "unpredictFP 2-byte"
+    ((unpredictFP (#[1, 2, 3, 4] : Array UInt8) 2 1 1 2).toList == [6, 1, 10, 3]))
+  failures := failures + (← check "unpredictFP 4-byte"
+    ((unpredictFP (#[1, 2, 3, 4, 5, 6, 7, 8] : Array UInt8) 2 1 1 4).toList ==
+      [28, 15, 6, 1, 36, 21, 10, 3]))
   let packed := unpackBlock (ByteArray.mk #[1, 2, 3, 4, 5, 6, 7, 8]) 2 2 1 8 false false
   failures := failures + (← check "unpackBlock size" (packed.size == 4))
   failures := failures + (← check "unpackBlock bytes"

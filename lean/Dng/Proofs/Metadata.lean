@@ -1600,4 +1600,177 @@ theorem parseDocumentLoop_invariants {base : Document} {fuel : Nat} {s s' : DocS
           (parseDocumentStep_ifdSeq_le hstep' hseq)
 
 
+/-! ## Document-level opcode content invariants (P3.6) -/
+
+
+
+set_option backward.split false
+set_option linter.unusedSimpArgs false
+
+/-- `OpcodeOk` only depends on the gainmap/warp/vignette arrays. -/
+theorem opcodeOk_of_eq {a b : ImageInfo} (h : OpcodeOk a)
+    (hg : b.raw.gainmaps = a.raw.gainmaps) (hw : b.raw.warps = a.raw.warps)
+    (hv : b.raw.vignettes = a.raw.vignettes) : OpcodeOk b where
+  gainmaps := fun gm hgm => h.gainmaps gm (hg ▸ hgm)
+  warps := fun x hx => h.warps x (hw ▸ hx)
+  vignettes := fun x hx => h.vignettes x (hv ▸ hx)
+
+theorem opcodeOk_setSegs {a : ImageInfo} (h : OpcodeOk a) (bps : UInt16)
+    (segs : Array Segment) (jbc : UInt64) :
+    OpcodeOk { a with bitsPerSampleDecoded := bps, segments := segs, jpegByteCount := jbc } :=
+  opcodeOk_of_eq h rfl rfl rfl
+
+theorem forIn_opcodeOk_gen {n : Nat} {f : Nat → ParsedIFD → Except Error (ForInStep ParsedIFD)}
+    {init out : ParsedIFD}
+    (h : forIn (List.range n) init f = .ok out) (hin : OpcodeOk init.image)
+    (hy : ∀ i s t, f i s = .ok (.yield t) → OpcodeOk s.image → OpcodeOk t.image)
+    (hd : ∀ i s t, f i s = .ok (.done t) → OpcodeOk s.image → OpcodeOk t.image) :
+    OpcodeOk out.image :=
+  forIn_except_preserves (List.range n) f (fun s : ParsedIFD => OpcodeOk s.image) hy hd init hin out h
+
+/-- Applying any DNG metadata tag preserves the opcode content bundle: only the
+three opcode-list tags touch gainmaps/warps/vignettes. -/
+theorem applyDngTag_preserves_opcodeOk {doc : Document} {ifdIndex : UInt32}
+    {img out : ImageInfo} {e : Entry}
+    (h : applyDngTag doc ifdIndex img e = .ok out) (hin : OpcodeOk img) :
+    OpcodeOk out := by
+  obtain ⟨h1, h2, h3⟩ := hin
+  unfold applyDngTag at h
+  split at h
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try (dsimp only at h; split at h))
+  all_goals (try split at h)
+  all_goals (try split at h)
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (first
+    | (exact opcodeOk_of_eq ⟨h1, h2, h3⟩ rfl rfl rfl)
+    | (exact parseOpcodeList_preserves_opcodeOk _ _ _ ⟨h1, h2, h3⟩))
+
+/-- `parseExifInto` preserves the opcode content bundle. -/
+theorem parseExifInto_preserves_opcodeOk {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {img out : ImageInfo} (h : parseExifInto doc off ifdIndex img = .ok out)
+    (hin : OpcodeOk img) : OpcodeOk out := by
+  unfold parseExifInto at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (rename_i hloop)
+  all_goals (refine forIn_except_preserves (List.range _) _ OpcodeOk ?_ ?_ img hin out hloop)
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        first | (cases hstep; exact hb) | (cases hstep)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          first | (cases hstep; exact applyDngTag_preserves_opcodeOk ho hb) | (cases hstep)
+
+set_option maxHeartbeats 1000000
+/-- `applyEntry` preserves the opcode content bundle. -/
+theorem applyEntry_preserves_opcodeOk {doc : Document} {ifdIndex : UInt32}
+    {st st' : ParsedIFD} {e : Entry}
+    (h : applyEntry doc ifdIndex st e = .ok st') (hin : OpcodeOk st.image) :
+    OpcodeOk st'.image := by
+  obtain ⟨h1, h2, h3⟩ := hin
+  unfold applyEntry at h
+  split at h
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [bind, Except.bind] at h; split at h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (exfalso; cases h; done))
+  all_goals (try (dsimp only []))
+  all_goals (try (exact applyDngTag_preserves_opcodeOk (by assumption) ⟨h1, h2, h3⟩))
+  all_goals (try (exact opcodeOk_of_eq ⟨h1, h2, h3⟩ rfl rfl rfl))
+
+set_option maxHeartbeats 1000000
+/-- A `parseIFD` result's image satisfies the opcode content bundle. -/
+theorem parseIFD_opcodeOk {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
+    (h : parseIFD doc off ifdIndex = .ok st) : OpcodeOk st.image := by
+  unfold parseIFD parseIFDEntries at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try (dsimp only []))
+  all_goals (first
+    | (refine opcodeOk_setSegs ?_ ?_ ?_ ?_
+       first | (refine parseExifInto_preserves_opcodeOk (by assumption) ?_) | skip
+       refine forIn_opcodeOk_gen (by assumption) opcodeOk_default ?_ ?_)
+    | (first | (refine parseExifInto_preserves_opcodeOk (by assumption) ?_) | skip
+       refine forIn_opcodeOk_gen (by assumption) opcodeOk_default ?_ ?_))
+  all_goals
+    intro i s t hstep hb
+    split at hstep
+    · cases hstep
+    · rename_i e _
+      split at hstep
+      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
+        first | (cases hstep; exact hb) | (cases hstep)
+      · split at hstep
+        · cases hstep
+        · rename_i o ho
+          simp only [pure, Except.pure, Except.ok.injEq] at hstep
+          first | (cases hstep; exact applyEntry_preserves_opcodeOk ho hb) | (cases hstep)
+
 end Dng
