@@ -310,6 +310,97 @@ theorem copyBlockBytes_get (out block : Array UInt8) (dstOff srcOff ob : Nat)
   exact ⟨(hmain ob (by omega)).1, (hmain ob (by omega)).2.1⟩
 
 
+/-- One channel copy of a scatter block (identity when the block is clipped). -/
+def scatterStep (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h dy dx c : Nat) : Array UInt8 :=
+  if seg.x.toNat + dx < w ∧ seg.y.toNat + dy < h ∧
+      ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size then
+    copyBlockBytes out block (dstSample seg planeSel w spp dy dx c * ob)
+      (((dy * bw + dx) * effSpp + c) * ob) ob
+  else out
+
+/-- The first `C` channel copies of a scatter block. -/
+def scatterCFold (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h dy dx C : Nat) : Array UInt8 :=
+  (List.range C).foldl
+    (fun out c => scatterStep planeSel out block seg bw spp effSpp ob w h dy dx c) out
+
+theorem scatterCFold_succ (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h dy dx C : Nat) :
+    scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx (C + 1) =
+      scatterStep planeSel (scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx C)
+        block seg bw spp effSpp ob w h dy dx C := by
+  simp [scatterCFold, List.range_succ, List.foldl_append]
+
+/-- Channel-level scatter invariant: after `C` channel copies, each copied
+channel sits at its destination range, and nothing else has moved. -/
+theorem scatterC_spec (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h dy dx : Nat)
+    (hout : w * h * spp * ob ≤ out.size)
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c') :
+    ∀ C ≤ effSpp,
+      (∀ c < C, seg.x.toNat + dx < w → seg.y.toNat + dy < h →
+        ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+        ∀ b < ob,
+          (scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx C)[
+            dstSample seg planeSel w spp dy dx c * ob + b]! =
+          block[((dy * bw + dx) * effSpp + c) * ob + b]!) ∧
+      (∀ i, (∀ c < C, seg.x.toNat + dx < w → seg.y.toNat + dy < h →
+          ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+          ∀ b < ob, i ≠ dstSample seg planeSel w spp dy dx c * ob + b) →
+        (scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx C)[i]! = out[i]!) ∧
+      (scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx C).size = out.size := by
+  intro C
+  induction C with
+  | zero =>
+    intro _
+    exact ⟨fun c hc => absurd hc (by omega), fun i _ => rfl, rfl⟩
+  | succ C ih =>
+    intro hC
+    obtain ⟨hdone, honly, hsz⟩ := ih (by omega)
+    rw [scatterCFold_succ]
+    by_cases hcond : seg.x.toNat + dx < w ∧ seg.y.toNat + dy < h ∧
+        ((dy * bw + dx) * effSpp + C) * ob + ob ≤ block.size
+    · rw [scatterStep, if_pos hcond]
+      have hdst : dstSample seg planeSel w spp dy dx C * ob + ob ≤ out.size := by
+        have hlt := dstSample_lt seg planeSel hcond.1 hcond.2.1 (hsel C (by omega))
+        have hm := Nat.mul_le_mul_right ob
+          (show dstSample seg planeSel w spp dy dx C + 1 ≤ w * h * spp by omega)
+        rw [Nat.succ_mul] at hm
+        omega
+      obtain ⟨hnew, hnewout⟩ := copyBlockBytes_get (scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx C) block (dstSample seg planeSel w spp dy dx C * ob) (((dy * bw + dx) * effSpp + C) * ob) ob (by rw [hsz]; exact hdst)
+      refine ⟨?_, ?_, ?_⟩
+      · intro c hc hx hy hs b hb
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hc with hc | rfl
+        · rw [hnewout _ (range_disjoint (by
+            intro he
+            have := dstSample_inj seg planeSel hsel hseli (by omega) (by omega) he
+            omega) hb)]
+          exact hdone c hc hx hy hs b hb
+        · exact hnew b hb
+      · intro i hi
+        rw [hnewout i (by
+          by_cases hin : dstSample seg planeSel w spp dy dx C * ob ≤ i ∧
+              i < dstSample seg planeSel w spp dy dx C * ob + ob
+          · right
+            have hb : i - dstSample seg planeSel w spp dy dx C * ob < ob := by omega
+            have := hi C (by omega) hcond.1 hcond.2.1 hcond.2.2 (i - dstSample seg planeSel w spp dy dx C * ob) hb
+            omega
+          · omega)]
+        exact honly i (fun c hc hx hy hs b hb => hi c (by omega) hx hy hs b hb)
+      · rw [copyBlockBytes_size]
+        exact hsz
+    · rw [scatterStep, if_neg hcond]
+      refine ⟨?_, ?_, hsz⟩
+      · intro c hc hx hy hs b hb
+        rcases Nat.lt_succ_iff_lt_or_eq.mp hc with hc | rfl
+        · exact hdone c hc hx hy hs b hb
+        · exact absurd ⟨hx, hy, hs⟩ hcond
+      · intro i hi
+        exact honly i (fun c hc hx hy hs b hb => hi c (by omega) hx hy hs b hb)
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
