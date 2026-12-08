@@ -13,6 +13,8 @@ jobs:
         run: |
           curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Check no sorry/admit
+        run: cd lean && bash tests/check_no_sorry.sh
       - name: Build tinydng v3 + FFI oracle
         run: cd lean && bash ffi/build.sh
       - name: Build model and proofs
@@ -21,5 +23,7 @@ jobs:
         run: cd lean && .lake/build/bin/dngunit
       - name: Differential check
         run: cd lean && .lake/build/bin/dngdiff
+      - name: Differential fuzz smoke
+        run: cd lean && .lake/build/bin/dngfuzz --seed 1 --per-file 25 --no-keep
       - name: ASan/UBSan corpus check
         run: cd lean && bash tests/sanitize.sh
