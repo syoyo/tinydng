@@ -136,3 +136,14 @@ bash tests/check_no_sorry.sh
   fragile across the bigtiff branches. Supplying the hypothesis as a *named*
   argument works (verified: `parseIFDEntries_segments_nil doc ifdIndex heq2` then
   `rw … at hs; simp at hs` closes it), so this is an ergonomics blocker only.
+
+### Pass 5 (2026-12-08): P3.4 `parseIFD_segments_bounds` complete
+
+- `Proofs/Metadata.lean`: proved `parseIFD_segments_bounds` — every segment in a
+  successful `parseIFD` result satisfies `offset + byteCount ≤ data.size`. The
+  proof peels `parseIFD`, discharges the `buildSegments` branches via
+  `buildSegments_bounds`, and for the remaining (non-segment-setting) branches
+  uses `parseExifInto_segments` + `parseIFDEntries_segments_nil` (with
+  `attribute [local irreducible] parseIFDEntries` so the loop hypothesis stays a
+  clean `parseIFDEntries … = .ok …`), selected out of the anonymous hypotheses via
+  `rename_i` + `first`. This closes the last P3.4 item.

@@ -715,4 +715,63 @@ theorem parseIFDEntries_segments_nil (doc : Document) (ifdIndex : UInt32)
     simp only [bind, Except.bind, pure, Except.pure] at hs2
     split at hs2 <;> (try (split at hs2)) <;> (try (split at hs2)) <;> cases hs2
 
+set_option maxHeartbeats 1000000
+attribute [local irreducible] parseIFDEntries
+
+/-! ## `parseIFD` segments bounds (P3.4) -/
+
+/-- Every segment produced by `parseIFD` lies within the file: the entry loop
+(or EXIF sub-parse) never sets `segments`, and the only writer is a successful
+`buildSegments`, whose result is bounded by `buildSegments_bounds`. -/
+theorem parseIFD_segments_bounds {doc : Document} {off : Nat} {ifdIndex : UInt32} {st : ParsedIFD}
+    (h : parseIFD doc off ifdIndex = .ok st) :
+    ∀ s ∈ st.image.segments, SegmentBound doc s := by
+  unfold parseIFD at h
+  dsimp only at h
+  repeat (first
+    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
+    | (simp only [bind, Except.bind, pure, Except.pure] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (cases h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (split at h))
+  all_goals (try (simp [throw, bind, Except.bind] at h))
+  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
+  all_goals (try (subst h))
+  all_goals (try (cases h))
+  all_goals (try (dsimp only []))
+  all_goals (try (exact buildSegments_bounds (by assumption)))
+  all_goals (try (intro s hs))
+  all_goals (try (rw [parseExifInto_segments (by assumption)] at hs))
+  all_goals (rename_i i1 i2 i3 i4 i5 i6 i7 i8 i9 i10)
+  all_goals (first
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i1] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i2] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i3] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i4] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i5] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i6] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i7] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i8] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i9] at hs
+    | rw [parseIFDEntries_segments_nil doc ifdIndex i10] at hs)
+  all_goals (simp at hs)
+
 end Dng
