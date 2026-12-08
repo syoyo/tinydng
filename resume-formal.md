@@ -1,6 +1,6 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-08 (progress pass 7 — P3.4, P4.6 and P3.5 complete)
+Last updated: 2026-12-08 (progress pass 8 — P3.4, P4.6, P3.5 complete; P3.6 mostly done)
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 
@@ -42,12 +42,23 @@ Completed and integrated (all `sorry`-free, `lake build` green, 95 jobs):
 
 **Still remaining** (see §2 below for full targets):
 
-- P3.6 opcode-list preservation theorems (`parseOpcodeList_opcodes_le`,
-  `_extent`, `_preserves_OpcodeOk`) **and** full wiring of 0xC675/6/7 into
-  `applyDngTag` (user decision 2026-12-08: wire it in fully — prove the ~17
-  field-projection lemmas so `applyDngTag_preserves_metaOk` survives). The
-  standalone proofs reached ~7 GB RSS in an earlier scratch, over budget —
-  split per record-kind into small modules.
+- P3.6 tail: the go_extent membership-transfer (every captured opcode's
+  params inside the payload) and the parseOpcodeList_extent corollary —
+  blocked on the state-elaboration mismatch (`let __src` from the
+  `{ acc with ... }`-notation) between the hop's membership and the IH
+  instance's membership in the go_extent's else-branch. The opcode-list
+  model IS wired into applyDngTag (0xC675/6/7), and the main safety
+  invariants are proven: parseOpcodeList_preserves_metaOk,
+  parseOpcodeList_opcodes_le, applyDngTag_segments/parseOpcodeList_segments.
+
+P3.6 (opcode lists) is **mostly done** (pass 8): the model is wired into
+applyDngTag, and `Proofs/Metadata.lean` proves `go_opcodes_le`,
+`applyOpcodeExtra_opcodes`, `applyOpcodeExtra_preserves_metaOk`,
+`metaOk_push`, `go_metaOk`, `parseOpcodeList_preserves_metaOk`,
+`parseOpcodeList_opcodes_le`, `parseOpcodeList_segments`,
+`applyOpcodeExtra_segments`, `go_segments`, plus the applyDngTag
+metaOk/segments opcode-arm discharges. Remaining: the extent
+membership-transfer (see above).
 
 P3.5 (document traversal caps) is **complete** (pass 7): `enqueueSubIFDs`
 and `stepFinish` hoisted in the model, and `Proofs/Metadata.lean` proves
