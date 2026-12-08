@@ -272,3 +272,28 @@ bash tests/check_no_sorry.sh
   (152 agree-decode, 123 agree-reject, 0 divergences);
   `dngfuzz --seed 11 --per-file 30 --no-keep` → 330 mutants
   (219 agree-decode, 111 agree-reject, 0 divergences).
+
+### Pass 11 (2026-12-09): decode-side value specifications
+
+- Scatter addressing (P3.6-adjacent): `dstSample`/`dstSample_lt`/`dstSample_inj`,
+  `range_disjoint`, `scatterC_spec` (channel fold), `dstSample_inj_dx`/
+  `dstSample_inj_dy`, `scatterDX_spec`/`scatterDY_spec` (column/row folds),
+  `List.foldl_congr`/`List.foldl_id`, `scatterC_bridge` (model guard shape ↔
+  channel fold) and the endgame `scatterBlockWith_get`: each destination byte
+  equals its covering block byte or the original.
+- Segment witness uniqueness: `dstSample_inj_full`, `segSrc_eq`, `SegOwns`
+  with `SegOwns.src`/`SegOwns.src_eq`.
+- Decode value specs: `applyPredictor`, `decodeBlockStored_tail_value`,
+  `decodeBlockStored_none`, `decodeSegment_eq_scatter`, `decodeSegment_get`,
+  `decodeImage_fold`, `decodeImage_single`, `decodeImage_single_get`.
+- Generic fold invariant `foldlMError_tracks` (disjoint-track Except fold),
+  later extended with the buffer-size component (`af052d1`), and the
+  per-segment facts `planeSelF`/`effSppF` helpers, `decodeSegment_step`,
+  `decodeSegment_keep`.
+- LE kernel value lemmas: `writeLE32_get`, `writeLE16_get_ne`/`writeLE32_get_ne`.
+- Harness: `dngfuzz` skips absent corpus fixtures instead of aborting;
+  `--seed 1 --per-file 25` → 275 mutants, `--seed 11 --per-file 30` → 330
+  mutants, both 0 divergences.
+- Verification: each step gated with `lake build` (97 jobs) and
+  `check_no_sorry.sh`; `dngunit` and `dngdiff` (colorchart + 11/11 generated)
+  re-run after model changes.

@@ -189,11 +189,29 @@ pipeline).
   `decodeDynamic_size_le`, `decodeBlocksStep_size`/`decodeBlocks_size_le`,
   and `inflateZlib_size_le` bound every successful zlib/DEFLATE decode by
   its output cap.
-- `Proofs/Decode.lean`: `copyBlockBytes_size`, `copyBlockBytes_get` (the
-  block copy writes exactly `ob` bytes at the destination and nothing else),
-  `scatterBlock_size`,
-  `decodeSegment_size`, and `decodeImage_size` prove that block scattering
-  and the whole-image segment fold preserve the exact output size.
+- `Proofs/Decode.lean` (size): `copyBlockBytes_size`, `copyBlockBytes_get`
+  (the block copy writes exactly `ob` bytes at the destination and nothing
+  else), `scatterBlock_size`, `decodeSegment_size`, and `decodeImage_size`
+  prove that block scattering and the whole-image segment fold preserve the
+  exact output size.
+- `Proofs/Decode.lean` (destination addressing): `dstSample` with
+  `dstSample_lt`/`dstSample_inj` and `range_disjoint`; the channel/column/row
+  fold invariants `scatterC_spec`, `scatterDX_spec`, `scatterDY_spec`
+  (using `dstSample_inj_dx`/`dstSample_inj_dy`); `scatterBlockWith_get` - each
+  destination byte equals its covering block byte or the original. Witness
+  uniqueness for segments: `dstSample_inj_full`, `segSrc_eq`, the `SegOwns`
+  structure with `SegOwns.src`/`SegOwns.src_eq`.
+- `Proofs/Decode.lean` (decode value specs): `applyPredictor` and
+  `decodeBlockStored_tail_value` (the decode tail is the predictor applied to
+  the unpacked block); `decodeBlockStored_none` (uncompressed blocks decode
+  the extracted segment bytes); `decodeSegment_eq_scatter` and
+  `decodeSegment_get` (a covered destination byte equals the decoded block
+  byte, planar dispatch included); `decodeImage_fold`/`decodeImage_single`/
+  `decodeImage_single_get` (end-to-end for single-segment images);
+  `foldlMError_tracks` (generic disjoint-track invariant for Except folds,
+  with the size-aware buffer component); `planeSelF`/`effSppF` helpers and
+  `decodeSegment_step`/`decodeSegment_keep` (the per-segment value/preserve
+  facts).
 
 These prove the arithmetic, length, and LJPEG pixel-reconstruction invariants
 of the model, not a formal refinement of the C code. The C library is
