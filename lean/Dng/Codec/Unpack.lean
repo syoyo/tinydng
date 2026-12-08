@@ -68,6 +68,12 @@ def packedSampleStep (src : ByteArray) (bps rowOut ob : Nat) (invert1bit : Bool)
     else writeLE16 out (rowOut + s * 2) v
   (out, rp, bb, nb)
 
+/-- The packed-sample loop over one row: `n` refills-and-extracts starting
+from state `st`. -/
+def packedRowFold (src : ByteArray) (bps rowOut ob : Nat) (hinv : Bool)
+    (st : Array UInt8 × Nat × Nat × Nat) (n : Nat) : Array UInt8 × Nat × Nat × Nat :=
+  (List.range n).foldl (fun st i => packedSampleStep src bps rowOut ob hinv st i) st
+
 /-- Unpack one `bw x bh` block of stored sample bytes into the decoded
 sample layout used by the C implementation. -/
 def unpackBlock (src : ByteArray) (bw bh spp bps : Nat) (bigEndian : Bool)
@@ -105,9 +111,7 @@ def unpackBlock (src : ByteArray) (bw bh spp bps : Nat) (bigEndian : Bool)
         writeLE32 out (rowOut + s * 4) v) out
     else
       -- Packed MSB-first samples (1..15 bits), rows byte-aligned.
-      ((List.range rowSamples).foldl
-        (fun st s => packedSampleStep src bps rowOut ob invert1bit st s)
-        (out, rowSrc, 0, 0)).1) out0
+      (packedRowFold src bps rowOut ob invert1bit (out, rowSrc, 0, 0) rowSamples).1) out0
 
 /-- TIFF predictor 2 (horizontal differencing), byte-wise on the decoded
 sample layout. -/
