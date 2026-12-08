@@ -1,6 +1,6 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-08 (progress pass 6 — P3.4 and P4.6 complete)
+Last updated: 2026-12-08 (progress pass 7 — P3.4, P4.6 and P3.5 complete)
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 
@@ -42,17 +42,18 @@ Completed and integrated (all `sorry`-free, `lake build` green, 95 jobs):
 
 **Still remaining** (see §2 below for full targets):
 
-- P3.5 document traversal caps (`parseDocumentStep_images_le`/`_queue_le`/
-  `_ifdSeq_le`, `parseDocumentLoop_invariants`). Scratch proven:
-  `enqueue_images`, `foldl_enqueue_images` (needed to show the queue-only
-  mutations keep `images` unchanged); the fold-rewrite of the subIFD-enqueue
-  loop body is the unfinished step.
 - P3.6 opcode-list preservation theorems (`parseOpcodeList_opcodes_le`,
   `_extent`, `_preserves_OpcodeOk`) **and** full wiring of 0xC675/6/7 into
   `applyDngTag` (user decision 2026-12-08: wire it in fully — prove the ~17
   field-projection lemmas so `applyDngTag_preserves_metaOk` survives). The
   standalone proofs reached ~7 GB RSS in an earlier scratch, over budget —
   split per record-kind into small modules.
+
+P3.5 (document traversal caps) is **complete** (pass 7): `enqueueSubIFDs`
+and `stepFinish` hoisted in the model, and `Proofs/Metadata.lean` proves
+`enqueueSubIFDs_fields`/`enqueueSubIFDs_queue_le`, the stepFinish tail
+lemmas, `parseDocumentStep_images_le`/`_queue_le`/`_ifdSeq_le` and
+`parseDocumentLoop_invariants` — all `sorry`-free.
 
 P4.6 (packed 1..15-bit value-level unpack) is **complete** (pass 6): the
 model's packed branch is hoisted into `packedRefill`/`packedSampleStep`/
