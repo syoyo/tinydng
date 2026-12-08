@@ -1351,4 +1351,34 @@ theorem dstSample_core {s1 s2 : Segment} {sel1 sel2 : Nat → Nat}
   exact Nat.mul_right_cancel hp hm
 
 
+/-- Base-`w` coordinates are injective below `w`. -/
+theorem pixel_coord_inj {w x1 x2 y1 y2 : Nat} (hw : 0 < w) (hx1 : x1 < w) (hx2 : x2 < w)
+    (h : y1 * w + x1 = y2 * w + x2) : y1 = y2 ∧ x1 = x2 := by
+  have e1 : y1 = (y1 * w + x1) / w := by
+    rw [mul_add_div' _ _ _ hw, Nat.div_eq_of_lt hx1, Nat.add_zero]
+  have e2 : y2 = (y2 * w + x2) / w := by
+    rw [mul_add_div' _ _ _ hw, Nat.div_eq_of_lt hx2, Nat.add_zero]
+  have hx : x1 = x2 := by
+    have h1 : x1 = (y1 * w + x1) % w := by rw [mul_add_mod', Nat.mod_eq_of_lt hx1]
+    have h2 : x2 = (y2 * w + x2) % w := by rw [mul_add_mod', Nat.mod_eq_of_lt hx2]
+    rw [h] at h1
+    omega
+  have hy : y1 = y2 := by
+    rw [e1, e2, h]
+  exact ⟨hy, hx⟩
+
+/-- Two destination samples that coincide share the selected sample and the
+absolute cell coordinates. -/
+theorem dstSample_same_cell {s1 s2 : Segment} {sel1 sel2 : Nat → Nat}
+    {w spp dy1 dx1 c1 dy2 dx2 c2 : Nat}
+    (hw : 0 < w) (h1 : sel1 c1 < spp) (h2 : sel2 c2 < spp)
+    (hx1 : s1.x.toNat + dx1 < w) (hx2 : s2.x.toNat + dx2 < w)
+    (h : dstSample s1 sel1 w spp dy1 dx1 c1 = dstSample s2 sel2 w spp dy2 dx2 c2) :
+    sel1 c1 = sel2 c2 ∧ s1.x.toNat + dx1 = s2.x.toNat + dx2 ∧
+      s1.y.toNat + dy1 = s2.y.toNat + dy2 := by
+  obtain ⟨hsel, hcell⟩ := dstSample_core h1 h2 h
+  obtain ⟨hy, hx⟩ := pixel_coord_inj hw hx1 hx2 hcell
+  exact ⟨hsel, hx, hy⟩
+
+
 end Dng
