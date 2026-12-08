@@ -604,6 +604,71 @@ theorem scatterDY_spec (planeSel : Nat → Nat) (out block : Array UInt8) (seg :
       exact hsz
 
 
+theorem List.foldl_id {α β : Type} (l : List α) (b : β) : l.foldl (fun b _ => b) b = b := by
+  induction l generalizing b with
+  | nil => rfl
+  | cons x xs ih => simp only [List.foldl_cons]; exact ih _
+
+theorem List.foldl_congr {α β : Type} {f g : β → α → β} (h : ∀ b a, f b a = g b a) :
+    ∀ (l : List α) (b : β), l.foldl f b = l.foldl g b
+  | [], b => rfl
+  | a :: l, b => by
+    rw [List.foldl_cons, List.foldl_cons, h, foldl_congr h l]
+
+/-- The model's per-column step equals the channel fold (the x/y guard is
+hoisted outside the channel loop in the model, distributed inside here). -/
+theorem scatterC_bridge (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h dy dx : Nat) :
+    (let x := seg.x.toNat + dx
+     let y := seg.y.toNat + dy
+     if x < w && y < h then
+       (List.range effSpp).foldl (fun out c =>
+         let srcOff := ((dy * bw + dx) * effSpp + c) * ob
+         if srcOff + ob <= block.size then
+           let dstSample := (y * w + x) * spp + planeSel c
+           copyBlockBytes out block (dstSample * ob) srcOff ob
+         else out) out
+     else out) =
+    scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp := by
+  dsimp only
+  by_cases hA : seg.x.toNat + dx < w ∧ seg.y.toNat + dy < h
+  · rw [if_pos (by
+      rw [Bool.and_eq_true]
+      exact ⟨decide_eq_true_eq.mpr hA.1, decide_eq_true_eq.mpr hA.2⟩)]
+    unfold scatterCFold
+    apply List.foldl_congr
+    intro o c
+    by_cases hB : ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size
+    · rw [if_pos hB]
+      unfold scatterStep
+      rw [if_pos ⟨hA.1, hA.2, hB⟩]
+      unfold dstSample
+      rfl
+    · rw [if_neg hB]
+      unfold scatterStep
+      rw [if_neg (by intro hc; exact hB hc.2.2)]
+  · rw [if_neg (by
+      intro hc
+      rw [Bool.and_eq_true] at hc
+      exact hA ⟨decide_eq_true_eq.mp hc.1, decide_eq_true_eq.mp hc.2⟩)]
+    have hstep : ∀ (o : Array UInt8) (c : Nat),
+        scatterStep planeSel o block seg bw spp effSpp ob w h dy dx c = o := by
+      intro o c
+      unfold scatterStep
+      rw [if_neg (by intro hc; exact hA ⟨hc.1, hc.2.1⟩)]
+    unfold scatterCFold
+    have hfold : ∀ (l : List Nat) (o : Array UInt8),
+        l.foldl (fun o c => scatterStep planeSel o block seg bw spp effSpp ob w h dy dx c) o = o := by
+      intro l
+      induction l with
+      | nil => intro o; rfl
+      | cons x xs ih =>
+        intro o
+        rw [List.foldl_cons, hstep o x]
+        exact ih o
+    exact (hfold (List.range effSpp) out).symm
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
