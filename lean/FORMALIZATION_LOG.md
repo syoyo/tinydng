@@ -116,3 +116,23 @@ Final verification command:
 cd lean && lake clean && /usr/bin/time -v lake build
 bash tests/check_no_sorry.sh
 ```
+
+### Pass 4 (2026-12-08): hoisted parseIFD loop + loop-nil lemma
+
+- `Dng/Document.lean`: extracted `parseIFD`'s inline entry `for` loop into the
+  named `def parseIFDEntries` (behaviour identical; `parseIFD` calls it). This
+  makes the loop a named function so `forIn`-reasoning proofs get a clean
+  `parseIFDEntries … {} = .ok out` hypothesis instead of an anonymous lambda.
+  Faithfulness re-checked with `dngdiff` (16/16 across colorchart, the real
+  16-bit DNG, TIFFs, and the packed/tiled/bigtiff generated seeds).
+- `Proofs/Metadata.lean`: `parseIFDEntries_segments_nil` — the hoisted loop
+  started from `{}` leaves `image.segments = #[]` (via `loop_from_nil_segments_nil`
+  and `applyEntry_segments`). The three `parseIFD` proofs now `unfold … parseIFDEntries`.
+- `parseIFD_segments_bounds` assembly: with `[local irreducible] parseIFDEntries`
+  the hypothesis becomes `parseIFDEntries doc ifdIndex (off+8) 20 8 n {} = .ok G`.
+  The remaining gap is purely *naming* that anonymous hypothesis: `assumption`/
+  `obtain` create a fresh `G` not definitionally equal to `hs`'s state, the
+  display-only `heq✝²` name can't be typed, and `rename_i`'s variable count is
+  fragile across the bigtiff branches. Supplying the hypothesis as a *named*
+  argument works (verified: `parseIFDEntries_segments_nil doc ifdIndex heq2` then
+  `rw … at hs; simp at hs` closes it), so this is an ergonomics blocker only.
