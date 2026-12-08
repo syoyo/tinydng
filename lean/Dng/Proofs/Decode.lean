@@ -531,6 +531,79 @@ theorem scatterDX_spec (planeSel : Nat → Nat) (out block : Array UInt8) (seg :
       exact hsz
 
 
+/-- Row-level scatter invariant: after `DY` row blocks, every copied channel
+of every copied column and row sits at its destination range, and nothing
+else has moved. -/
+theorem scatterDY_spec (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw spp effSpp ob w h : Nat)
+    (hout : w * h * spp * ob ≤ out.size)
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w) :
+    ∀ DY ≤ bh,
+      (∀ dy < DY, ∀ dx < bw, ∀ c < effSpp, seg.x.toNat + dx < w → seg.y.toNat + dy < h →
+        ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+        ∀ b < ob,
+          ((List.range DY).foldl (fun out dy =>
+            (List.range bw).foldl (fun out dx =>
+              scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp) out) out)[
+            dstSample seg planeSel w spp dy dx c * ob + b]! =
+          block[((dy * bw + dx) * effSpp + c) * ob + b]!) ∧
+      (∀ i, (∀ dy < DY, ∀ dx < bw, ∀ c < effSpp, seg.x.toNat + dx < w →
+          seg.y.toNat + dy < h → ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+          ∀ b < ob, i ≠ dstSample seg planeSel w spp dy dx c * ob + b) →
+        ((List.range DY).foldl (fun out dy =>
+            (List.range bw).foldl (fun out dx =>
+              scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp) out) out)[i]! = out[i]!) ∧
+      ((List.range DY).foldl (fun out dy =>
+            (List.range bw).foldl (fun out dx =>
+              scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp) out) out).size =
+        out.size := by
+  intro DY
+  induction DY with
+  | zero =>
+    intro _
+    exact ⟨fun dy hdy => absurd hdy (by omega), fun i _ => rfl, rfl⟩
+  | succ DY ih =>
+    intro hDY
+    obtain ⟨hdone, honly, hsz⟩ := ih (by omega)
+    rw [List.range_succ, List.foldl_append]
+    simp only [List.foldl_cons, List.foldl_nil]
+    have hrow := scatterDX_spec planeSel
+      ((List.range DY).foldl (fun out dy =>
+        (List.range bw).foldl (fun out dx =>
+          scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp) out) out)
+      block seg bw spp effSpp ob w h DY (by omega) hsel hseli bw (by omega)
+    refine ⟨?_, ?_, ?_⟩
+    · intro dy hdy dx hdx c hc hx hy hs b hb
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hdy with hdy | rfl
+      · have := hrow.2.1 _ (fun dx'' hdx'' c'' hc'' hx'' hy'' hs'' b'' hb'' => by
+          have hne2 := range_disjoint (by
+            intro he
+            have := dstSample_inj_dy (w := w) (spp := spp) (effSpp := effSpp)
+              (dy := dy) (dy' := DY) (dx := dx) (dx' := dx'') (c := c) (c' := c'')
+              seg planeSel hsel hseli hw hc hc'' hx hx'' he
+            omega) hb
+          show dstSample seg planeSel w spp dy dx c * ob + b ≠
+            dstSample seg planeSel w spp DY dx'' c'' * ob + b''
+          intro heq
+          rcases hne2 with hlt | hge
+          · rw [heq] at hlt
+            omega
+          · rw [heq] at hge
+            omega)
+        rw [this]
+        exact hdone dy hdy dx hdx c hc hx hy hs b hb
+      · exact hrow.1 dx hdx c hc hx hy hs b hb
+    · intro i hi
+      rw [hrow.2.1 i (fun dx'' hdx'' c'' hc'' hx'' hy'' hs'' b'' hb'' =>
+        hi DY (by omega) dx'' hdx'' c'' hc'' hx'' hy'' hs'' b'' hb'')]
+      exact honly i (fun dy hdy dx hdx c hc hx hy hs b hb =>
+        hi dy (by omega) dx hdx c hc hx hy hs b hb)
+    · rw [hrow.2.2]
+      exact hsz
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
