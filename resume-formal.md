@@ -1,6 +1,6 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-08 (progress pass 8 — P3.4, P4.6, P3.5 complete; P3.6 mostly done)
+Last updated: 2026-12-09 (progress pass 9 — P3.6 and P4.7 complete; Phases 1–4 done)
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 
@@ -40,25 +40,25 @@ Completed and integrated (all `sorry`-free, `lake build` green, 95 jobs):
   warp/vignette/gainmap shapes and the `maxOpcodes`/`maxGainmapItems` caps);
   `parseOpcodeList_short`/`parseOpcodeList_toomany`.
 
-**Still remaining** (see §2 below for full targets):
+**Still remaining**: nothing from Phases 1–4. The last items closed in pass 9:
 
-- P3.6 tail: the go_extent membership-transfer (every captured opcode's
-  params inside the payload) and the parseOpcodeList_extent corollary —
-  blocked on the state-elaboration mismatch (`let __src` from the
-  `{ acc with ... }`-notation) between the hop's membership and the IH
-  instance's membership in the go_extent's else-branch. The opcode-list
-  model IS wired into applyDngTag (0xC675/6/7), and the main safety
-  invariants are proven: parseOpcodeList_preserves_metaOk,
-  parseOpcodeList_opcodes_le, applyDngTag_segments/parseOpcodeList_segments.
+- P3.6 tail: `go_extent`/`parseOpcodeList_extent` (the extent
+  membership-transfer) and the `OpcodeOk` content bundle for
+  gainmap/warp/vignette. The `{ acc with ... }` state-elaboration blocker was
+  resolved by hoisting `pushOpcode` in the model (behaviour-identical).
+- P4.7: predictor value specifications `unpredictH_byte_eq`/`_16_eq`/`_32_eq`,
+  `unpredictFP_byte_eq`, plus the little-endian read/write round-trips.
 
-P3.6 (opcode lists) is **mostly done** (pass 8): the model is wired into
+P3.6 (opcode lists) is **complete** (passes 8–9): the model is wired into
 applyDngTag, and `Proofs/Metadata.lean` proves `go_opcodes_le`,
 `applyOpcodeExtra_opcodes`, `applyOpcodeExtra_preserves_metaOk`,
 `metaOk_push`, `go_metaOk`, `parseOpcodeList_preserves_metaOk`,
 `parseOpcodeList_opcodes_le`, `parseOpcodeList_segments`,
-`applyOpcodeExtra_segments`, `go_segments`, plus the applyDngTag
-metaOk/segments opcode-arm discharges. Remaining: the extent
-membership-transfer (see above).
+`applyOpcodeExtra_segments`, `go_segments`, the extent chain
+(`OpcodeExtentRel`, `go_extent`, `parseOpcodeList_extent`), and the
+`OpcodeOk` content chain (`applyOpcodeExtra_preserves_opcodeOk`,
+`parseOpcodeList_preserves_opcodeOk`), plus the applyDngTag
+metaOk/segments opcode-arm discharges.
 
 P3.5 (document traversal caps) is **complete** (pass 7): `enqueueSubIFDs`
 and `stepFinish` hoisted in the model, and `Proofs/Metadata.lean` proves
@@ -83,13 +83,8 @@ Do not redo anything listed under “Already proven”. Start at **P4.1**.
 
 **Remaining at a glance**
 
-- **Phase 3:** `readU64Array` contract, SubIFD size cap, `MetaOk`
-  fixed-capacity preservation, `parseIFD` EXIF-offset/segment postconditions,
-  document traversal caps, and opcode-list (gainmap/warp/vignette) parser
-  coverage.
-- **Phase 4:** bps=32 `>>> 24` lemma + single-sample theorem, general
-  bps=16/32 block equalities (LE and BE), and the packed 1..15-bit value
-  refinement.
+- **Phase 3:** complete (P3.1–P3.6).
+- **Phase 4:** complete (P4.1–P4.7).
 
 ---
 
@@ -99,20 +94,20 @@ Fresh verification at the time of writing:
 
 ```console
 $ cd lean && lake build
-Build completed successfully (95 jobs).
+Build completed successfully (97 jobs).
 
 $ bash tests/check_no_sorry.sh
 ok: no sorry/admit in lean/Dng lean/Diff lean/tests
 ```
 
-Last clean-build measurement (from the previous session):
+Last clean-build measurement (pass 9):
 
 ```console
 $ cd lean && lake clean && /usr/bin/time -v lake build
-Build completed successfully (95 jobs).
-User time (seconds): ~93–102
-Elapsed (wall clock): ~46–53 s
-Maximum resident set size: ~1.18–1.20 GB
+Build completed successfully (97 jobs).
+User time (seconds): ~269
+Elapsed (wall clock): ~59 s
+Maximum resident set size: ~1.38 GB
 ```
 
 Constraint: keep the clean build **under ~10 minutes** and keep peak memory
@@ -370,7 +365,7 @@ Notes:
 - Induction over `fuel` for `parseDocumentLoop`; `none`/`error` cases are
   vacuous.
 
-#### P3.6 Gainmap / opcode / warp / vignette (model gap — decide and close)
+#### P3.6 Gainmap / opcode / warp / vignette — **COMPLETE (pass 9; extent + `OpcodeOk` content bundle)**
 
 Current state: `lean/Dng/Format.lean` only defines the structs and default
 array sizes; `applyDngTag` ignores `0xC675`/`0xC676`/`0xC677`. There is **no
@@ -754,7 +749,7 @@ If the full block proof is too large, prove in this order and keep each
 theorem: `refill_spec` → `packed_sample_spec` → `packed_one_row` →
 `packed_eq_spec`. Do not leave an intermediate `sorry`.
 
-#### P4.7 Optional stretch (only after P4.1–P4.6)
+#### P4.7 Optional stretch — **COMPLETE (pass 9; `unpredictH` 8/16/32-bit, `unpredictFP`, LE round-trips)**
 
 - Value-level `unpredictH` (predictor 2) for bytes=1/2/4:
   `unpredictH_size` exists, but there is no value spec. Add

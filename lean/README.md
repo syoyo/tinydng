@@ -61,8 +61,17 @@ pipeline).
   show the entry loop never touches `image.segments`.
 - `Proofs/Metadata.lean` (Phase 3 opcode lists): the model now parses
   `OpcodeList1/2/3` (`parseOpcodeList`/`parseOpcodeListGo`/`applyOpcodeExtra`
-  in `Dng/Tiff.lean`, mirroring `td_parse_opcode_list`);
-  `parseOpcodeList_short`/`parseOpcodeList_toomany` prove the skip guards.
+  in `Dng/Tiff.lean`, mirroring `td_parse_opcode_list`; `pushOpcode` factors
+  the opcode push);
+  `parseOpcodeList_short`/`parseOpcodeList_toomany` prove the skip guards;
+  `parseOpcodeList_preserves_metaOk`/`parseOpcodeList_opcodes_le`/
+  `parseOpcodeList_segments` preserve the metadata bundle, the 64-opcode
+  budget, and the segment array; `go_extent`/`parseOpcodeList_extent` (via
+  `OpcodeExtentRel` and `opcodeExtentRel_push`) bound every newly captured
+  opcode's `params` by the payload; and the `OpcodeOk` bundle
+  (`applyOpcodeExtra_preserves_opcodeOk`, `parseOpcodeList_preserves_opcodeOk`)
+  bounds gainmap items (`maxGainmapItems`, `pixels.size = pixelCount * 4`),
+  warp planes/coefficients/centre, and vignette terms/centre.
 - `Proofs/Unpack.lean` (Phase 4 value-level unpack): the bps=32, 16 and packed
   byte-extraction results `uint8_ofNat_shift24(_and)`, `uint8_ofNat_shift8_32`,
   `uint8_ofNat_shift16_32`, `uint8_ofNat_low`; single-sample
@@ -74,7 +83,17 @@ pipeline).
   and the parity lemmas `parity_mod`/`parity_div`/`swap_global`/`swap4_global`).
   The multi-byte peel helpers `set2_extract_succ`/`set4_extract_succ` and the
   store rewrites `writeLE16_eq`/`writeLE32_eq`/`writeLE16_be`/`writeLE32_be_eq`
-  underlie them.
+  underlie them.  The little-endian kernel value lemmas `writeLE32_get`,
+  `readLE16_eq_add`/`readLE32_eq_add` and the round-trips
+  `readLE16_writeLE16`/`readLE32_writeLE32` close the read/write specs.
+  Predictor value specifications:
+  `unpredictH_byte_eq`/`unpredictH_16_eq`/`unpredictH_32_eq` (predictor 2:
+  every sample is the running masked sum of its row's original samples along
+  the sample axis, via `trackPrefix(16/32)`, `go8/16/32_spec`,
+  `foldl_tracks_spec(_k)` and `channels_spec8/16/32`, `rows_spec8/16/32`) and
+  `unpredictFP_byte_eq` (predictor 3: `fpPrefix` strided prefix sums plus the
+  byte-plane transpose, via `fpAcc_spec`, `fpTranspose_spec`, `fpRow_spec`,
+  `fpRows_spec`).
 - `Proofs/Packed.lean` (Phase 4 packed samples): the bit-refill invariant
   `packedRefill_spec` — after the MSB-first byte refill loop, `nb' = nb + 8·(rp'-rp)`
   and `bb' = bb·256^(rp'-rp) + bytesBE src (rp'-rp) rp` — via

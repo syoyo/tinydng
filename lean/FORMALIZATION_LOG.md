@@ -215,3 +215,35 @@ bash tests/check_no_sorry.sh
   RSS), `check_no_sorry.sh` ok, `dngunit` all checks passed, `dngdiff`
   colorchart + 11/11 generated corpus, `dngfuzz` (seed 11, per-file 30) no
   model/C mismatches on the generated corpus.
+
+### Pass 9 (2026-12-09): P3.6 complete (extent + content invariants); P4.7 predictor value specs complete
+
+- Model: `pushOpcode` factors the opcode push in `parseOpcodeListGo`
+  (behaviour-identical; dngdiff unchanged). `fpAccStep` mirrors the
+  predictor-3 accumulation expression exactly.
+- `Proofs/Metadata.lean` (P3.6 tail):
+  - `OpcodeExtentRel`/`opcodeExtentRel_trans`/`opcodeExtentRel_push`,
+    `go_extent`, `parseOpcodeList_extent`, `parseOpcodeList_extent_empty`:
+    every newly captured opcode's `params` lie inside the payload.
+  - the `OpcodeOk` content bundle: `opcodeOk_default`, `opcodeOk_pushOpcode`,
+    `opcodeOk_push_gainmap`/`_warp`/`_vignette`, `planeCount_toNat_le`,
+    `applyOpcodeExtra_preserves_opcodeOk`, `go_opcodeOk`,
+    `parseOpcodeList_preserves_opcodeOk` (gainmap `pixelCount ≤ maxGainmapItems`
+    and `pixels.size = pixelCount * 4`, warp planes/coeff/centre, vignette
+    terms/centre).
+- `Proofs/Unpack.lean` (P4.7, all `sorry`-free):
+  - LE kernel value lemmas: `or_shift8_add`, `u8_lt_256`, `readLE16_eq_add`,
+    `readLE32_eq_add`, `readLE16_writeLE16`, `readLE32_writeLE32`.
+  - predictor 2: `trackPrefix`/`trackPrefix16`/`trackPrefix32`,
+    `go8_spec`/`go16_spec`/`go32_spec`, the generic parallel-track fold
+    `foldl_tracks_spec` and its multi-byte form `foldl_tracks_spec_k`,
+    `channels_spec8/16/32`, `rows_spec8/16/32`, and the endgames
+    `unpredictH_byte_eq`/`unpredictH_16_eq`/`unpredictH_32_eq`.
+  - predictor 3: `fpPrefix`, `fpAcc_spec`, `fpAcc_outside`,
+    `fpTransInner_spec`, `fpTranspose_spec`, `fpRow_spec`, `fpRows_spec`,
+    `unpredictFP_byte_eq`.
+- Verification: `lake build` green (97 jobs; clean build 59 s, 1.38 GB peak
+  RSS), `check_no_sorry.sh` ok, `dngunit` all checks passed, `dngdiff`
+  colorchart + 11/11 generated corpus matched. `dngfuzz` stops at the absent
+  external `tests/corpus/tests_data/*` fixtures exactly as documented before
+  (pre-existing corpus gap, not a regression).
