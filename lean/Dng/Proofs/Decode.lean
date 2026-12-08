@@ -310,6 +310,27 @@ theorem copyBlockBytes_get (out block : Array UInt8) (dstOff srcOff ob : Nat)
   exact ⟨(hmain ob (by omega)).1, (hmain ob (by omega)).2.1⟩
 
 
+theorem dstSample_inj_dx (seg : Segment) (planeSel : Nat → Nat) {w spp effSpp : Nat}
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    {dy dx dx' c c' : Nat} (hc : c < effSpp) (hc' : c' < effSpp)
+    (h : dstSample seg planeSel w spp dy dx c = dstSample seg planeSel w spp dy dx' c') :
+    dx = dx' := by
+  unfold dstSample at h
+  have h1 : planeSel c = planeSel c' := by
+    have h5 : (((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp + planeSel c) % spp =
+        (((seg.y.toNat + dy) * w + (seg.x.toNat + dx')) * spp + planeSel c') % spp := by rw [h]
+    rw [mul_add_mod', mul_add_mod', Nat.mod_eq_of_lt (hsel c hc),
+      Nat.mod_eq_of_lt (hsel c' hc')] at h5
+    exact h5
+  have h2 : c = c' := hseli c c' hc hc' h1
+  subst h2
+  have hcancel : ((seg.y.toNat + dy) * w + (seg.x.toNat + dx)) * spp =
+      ((seg.y.toNat + dy) * w + (seg.x.toNat + dx')) * spp := Nat.add_right_cancel h
+  have hp : 0 < spp := Nat.lt_of_le_of_lt (Nat.zero_le _) (hsel c hc)
+  have h4 := Nat.mul_right_cancel hp hcancel
+  omega
+
 /-- One channel copy of a scatter block (identity when the block is clipped). -/
 def scatterStep (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
     (bw spp effSpp ob w h dy dx c : Nat) : Array UInt8 :=
