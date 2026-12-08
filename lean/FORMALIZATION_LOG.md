@@ -195,3 +195,23 @@ bash tests/check_no_sorry.sh
   `dngunit` all checks passed, `dngdiff` colorchart + 11/11 generated corpus
   matched, `dngfuzz` (seed 11, per-file 30) no model/C mismatches on the
   generated corpus.
+
+### Pass 8 (2026-12-08): P3.6 opcode lists wired + preservation proofs
+
+- Model: 0xC675/0xC676/0xC677 (OpcodeList1/2/3) routed to `parseOpcodeList`
+  in `applyDngTag`, mirroring `td_parse_opcode_list`.
+- `Proofs/Metadata.lean`: `applyOpcodeExtra_opcodes`,
+  `applyOpcodeExtra_preserves_metaOk`, `metaOk_push`, `go_opcodes_le`,
+  `go_metaOk`, `parseOpcodeList_preserves_metaOk`, `parseOpcodeList_opcodes_le`,
+  `applyOpcodeExtra_segments`, `go_segments`, `parseOpcodeList_segments`, and
+  the applyDngTag metaOk/segments opcode-arm discharges (the per-field
+  projections via the MetaOk field names).
+- Remaining P3.6 tail: the go_extent membership-transfer and the
+  parseOpcodeList_extent corollary — blocked on the state-elaboration
+  mismatch (`let __src` from the `{ acc with ... }`-notation) between the
+  hop's membership and the IH instance's membership in the go_extent's
+  else-branch.
+- Verification: `lake build` green (97 jobs; clean build 58s, ~1.3 GB peak
+  RSS), `check_no_sorry.sh` ok, `dngunit` all checks passed, `dngdiff`
+  colorchart + 11/11 generated corpus, `dngfuzz` (seed 11, per-file 30) no
+  model/C mismatches on the generated corpus.
