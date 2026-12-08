@@ -669,6 +669,37 @@ theorem scatterC_bridge (planeSel : Nat → Nat) (out block : Array UInt8) (seg 
     exact (hfold (List.range effSpp) out).symm
 
 
+theorem scatterBlockWith_get (planeSel : Nat → Nat) (out block : Array UInt8) (seg : Segment)
+    (bw bh spp effSpp ob w h : Nat)
+    (hout : w * h * spp * ob ≤ out.size)
+    (hsel : ∀ c < effSpp, planeSel c < spp)
+    (hseli : ∀ c c', c < effSpp → c' < effSpp → planeSel c = planeSel c' → c = c')
+    (hw : 0 < w) :
+    (∀ dy < bh, ∀ dx < bw, ∀ c < effSpp, seg.x.toNat + dx < w → seg.y.toNat + dy < h →
+      ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+      ∀ b < ob,
+        (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h)[
+          dstSample seg planeSel w spp dy dx c * ob + b]! =
+        block[((dy * bw + dx) * effSpp + c) * ob + b]!) ∧
+    (∀ i, (∀ dy < bh, ∀ dx < bw, ∀ c < effSpp, seg.x.toNat + dx < w → seg.y.toNat + dy < h →
+        ((dy * bw + dx) * effSpp + c) * ob + ob ≤ block.size →
+        ∀ b < ob, i ≠ dstSample seg planeSel w spp dy dx c * ob + b) →
+      (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h)[i]! = out[i]!) := by
+  have hmain := scatterDY_spec planeSel out block seg bw spp effSpp ob w h hout hsel hseli hw
+    bh (Nat.le_refl bh)
+  have hmodel : scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h =
+      (List.range bh).foldl (fun out dy => (List.range bw).foldl (fun out dx =>
+        scatterCFold planeSel out block seg bw spp effSpp ob w h dy dx effSpp) out) out := by
+    unfold scatterBlockWith
+    apply List.foldl_congr
+    intro o dy
+    apply List.foldl_congr
+    intro o2 dx
+    exact scatterC_bridge planeSel o2 block seg bw spp effSpp ob w h dy dx
+  rw [hmodel]
+  exact ⟨hmain.1, hmain.2.1⟩
+
+
 theorem scatterBlockWith_size (planeSel : Nat → Nat) (out block : Array UInt8)
     (seg : Segment) (bw bh spp effSpp ob w h : Nat) :
     (scatterBlockWith planeSel out block seg bw bh spp effSpp ob w h).size = out.size := by
