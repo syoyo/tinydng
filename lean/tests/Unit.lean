@@ -117,6 +117,9 @@ def main : IO UInt32 := do
     ((lzwCodes stream 10 0 258 9 4096).all (fun c => c < 4096)))
   failures := failures + (← check "lzwDecode"
     (lzwDecode stream 10 == some (#[65] : Array UInt8)))
+  failures := failures + (← check "lzwCodes stable"
+    (lzwCodes stream (stream.size * 8 + 1) 0 258 9 4096 ==
+      lzwCodes stream 10 0 258 9 4096))
   -- LZW: a root code expands to its single byte.
   failures := failures + (← check "lzwExpand root"
     (lzwExpand (Array.replicate 4096 0) (Array.replicate 4096 0) 5 ==

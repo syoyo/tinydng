@@ -1238,3 +1238,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 94 (2026-12-09): dngunit pin for LZW code stabilization
+
+- `tests/Unit.lean`: `lzwCodes stable` - the hand-built stream decoded at the
+  stable fuel `size * 8 + 1` equals the sequence at fuel 10, a concrete
+  instance of `lzwCodes_stable_of`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
