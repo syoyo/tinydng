@@ -1097,3 +1097,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 81 (2026-12-09): chunk-level PackBits tag interval
+
+- `Proofs/PackBits.lean`: `packbitsDecode_chunk_tags_interval` - for every
+  chunk index `i`, the tag lies in `[2i, input.size)`, combining the
+  pointwise take characterization with `packbitsTags_get!_interval`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

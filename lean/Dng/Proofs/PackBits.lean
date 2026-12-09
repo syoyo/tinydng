@@ -1125,5 +1125,22 @@ theorem packbitsDecode_chunks_length_le_half {input : ByteArray} {outCap : Nat}
   have hb := packbitsTags_length_le_half input (input.size + 1) 0
   omega
 
+
+/-- Every chunk tag of a full decode lies in `[2i, input.size)`. -/
+theorem packbitsDecode_chunk_tags_interval {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < chunks.length),
+        2 * i ≤ (chunks[i]'hi).2 ∧ (chunks[i]'hi).2 < input.size := by
+  obtain ⟨chunks, hc1, hc2, hlen, hget⟩ := packbitsDecode_chunks_tags_getElem h
+  refine ⟨chunks, hc1, hc2, fun i hi => ?_⟩
+  have hi' : i < (packbitsTags input (input.size + 1) 0).length := by omega
+  have hinter := packbitsTags_get!_interval input (input.size + 1) 0 i hi'
+  rw [list_get!_eq_getElem hi'] at hinter
+  rw [hget i hi hi']
+  simpa using hinter
+
 end Dng
 
