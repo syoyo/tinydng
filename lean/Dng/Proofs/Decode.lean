@@ -1757,4 +1757,26 @@ theorem strip_hdisj_mem {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {i
     o1 o2 hne
 
 
+theorem tileSegment_x (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (hacross : 0 < across) (hper : 0 < perPlane) (hx : (i % perPlane % across) * tw < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).x.toNat = (i % perPlane % across) * tw := by
+  unfold tileSegment
+  dsimp only
+  rw [if_pos hacross, if_pos hper, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hx]
+
+theorem tileSegment_y (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (hacross : 0 < across) (hper : 0 < perPlane) (hy : (i % perPlane / across) * tl < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).y.toNat = (i % perPlane / across) * tl := by
+  unfold tileSegment
+  dsimp only
+  rw [if_pos hacross, if_pos hper, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hy]
+
+theorem tileSegment_plane (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (hper : 0 < perPlane) (hp : i / perPlane < 2 ^ 16) :
+    (tileSegment st img w h tw tl across perPlane i).plane.toNat = i / perPlane := by
+  unfold tileSegment
+  dsimp only
+  rw [if_pos hper, UInt16.toNat_ofNat', Nat.mod_eq_of_lt hp]
+
+
 end Dng
