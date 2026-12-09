@@ -1416,3 +1416,17 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 112 (2026-12-09): LJPEG final output words tied to Huffman symbols
+
+- `Proofs/Ljpeg.lean`: `ljpegLoop_final_output_huff` - with
+  `2 * total ≤ init.2.1.size`, the trace's buffer-size invariant
+  (`ss[j].2.1.size = init.2.1.size`) holds and each final output word at
+  `2i`/`2i+1` is the low/high byte of the predictor-plus-residual value from
+  step `i`'s Huffman symbol `(cat, p1)`. This closes the documented
+  loop-trace gap.
+- `README.md`: the scope note no longer lists the trace as missing, and the
+  LJPEG property list names the three trace theorems.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -186,7 +186,10 @@ pipeline).
   whole-scan output size, and the complete step-by-step state trace.  `ljpegDecodeBytes` dispatches
   `comps == 1` to the single-component path and `comps > 1` to the
   multi-component path; `ljpegDecodeMulti_size` proves the dispatched
-  multi-component output size.
+  multi-component output size.  `ljpegLoop_trace_huff`,
+  `ljpegLoop_trace_survives` and `ljpegLoop_final_output_huff` give the
+  symbol-tagged loop trace, the never-overwritten property and the final
+  output-word/symbol tie.
 - `Proofs/Inflate.lean`: `inflateCodesStep_size`/`inflateCodes_size_le`,
   `decodeDynamic_size_le`, `decodeBlocksStep_size`/`decodeBlocks_size_le`,
   and `inflateZlib_size_le` bound every successful zlib/DEFLATE decode by
@@ -350,9 +353,12 @@ is the standalone C oracle used by the sanitizer script.  See
   scope.
 - Multi-component LJPEG is not decoded; the corpus uses a one-component
   SOF3 image.
-- The LJPEG proof characterizes each pixel step and the decoder's output size;
-  it does not expose a loop trace that ties every final output word to a
-  particular Huffman symbol.  The differential harness checks the complete
-  pixel buffer against the C implementation.
+- The LJPEG proof characterizes each pixel step, the decoder's output size,
+  and the loop trace: `ljpegLoop_trace_huff` exposes the Huffman symbol
+  decoded at each step, `ljpegLoop_trace_survives` shows a written word is
+  never overwritten later, and `ljpegLoop_final_output_huff` ties each final
+  output word to its step's symbol (given the buffer-size invariant).  The
+  differential harness checks the complete pixel buffer against the C
+  implementation.
 - The proofs cover the Lean model's invariants, not a full refinement proof
   of the C implementation.
