@@ -421,3 +421,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 19 (2026-12-09): byte-cursor invariant for the renormalising kernel
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_data` (renormalisation never
+  changes the input bytes), `arithInputBit_pos_le` (a successful decision
+  keeps `pos ≤ data.size`, via `arithRenorm_pos_le`), and the fold
+  `arithInputBits_pos_le`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
