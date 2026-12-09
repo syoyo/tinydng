@@ -303,5 +303,27 @@ decreasing_by
     omega
 
 
+/-- Reference PackBits expansion (no capacity bound; truncates on bad input). -/
+def packbitsRef (input : ByteArray) : Nat → Nat → List UInt8
+  | 0, _ => []
+  | fuel + 1, ip =>
+    if ip < input.size then
+      if ((input.get! ip).toNat : Int) - (if (input.get! ip).toNat ≥ 128 then 256 else 0) ≥ 0 then
+        if ip + 1 + ((((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0)).toNat + 1) > input.size then []
+        else (List.range ((((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0)).toNat + 1)).map
+            (fun k => input.get! (ip + 1 + k)) ++
+          packbitsRef input fuel (ip + 1 + ((((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0)).toNat + 1))
+      else if (input.get! ip).toNat == 128 then packbitsRef input fuel (ip + 1)
+      else
+        if ip + 1 >= input.size then []
+        else List.replicate ((1 - (((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0))).toNat) (input.get! (ip + 1)) ++
+          packbitsRef input fuel (ip + 2)
+    else []
+
+
 end Dng
 
