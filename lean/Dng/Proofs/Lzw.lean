@@ -782,4 +782,269 @@ theorem prev_lt_of_lzwInv {pfx : Array Nat} {nextCode prev : Nat}
   · exact lt
 
 
+
+/-- With a well-formed dictionary, extra fuel does not change a chain: every
+chain from `c` terminates within `c + 1` steps. -/
+theorem lzwChain_stable {pfx : Array Nat} {sfx : Array UInt8} {nextCode : Nat}
+    (hwf : ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c) (hle : nextCode ≤ 4096) :
+    ∀ (c fuel : Nat), c < nextCode → c + 1 ≤ fuel →
+      lzwChain pfx sfx fuel c = lzwChain pfx sfx (c + 1) c := by
+  intro c
+  induction c using Nat.strongRecOn with
+  | ind c ih =>
+    intro fuel hc hfuel
+    by_cases h256 : c < 256
+    · have h1 : lzwChain pfx sfx fuel c = [UInt8.ofNat c] := by
+        cases fuel with
+        | zero => omega
+        | succ f => rw [show f + 1 = Nat.succ f from rfl, lzwChain_succ, if_pos h256]
+      have h2 : lzwChain pfx sfx (c + 1) c = [UInt8.ofNat c] := by
+        rw [lzwChain_succ, if_pos h256]
+      rw [h1, h2]
+    · have hc' : 256 ≤ c := by omega
+      have hlt := hwf c hc' hc
+      cases fuel with
+      | zero => omega
+      | succ f =>
+        have h2 : lzwChain pfx sfx (c + 1) c = lzwChain pfx sfx c pfx[c]! ++ [sfx[c]!] := by
+          rw [lzwChain_succ]
+          rw [if_neg h256, if_pos (by omega : c < 4096)]
+        rw [lzwChain_succ]
+        rw [if_neg h256, if_pos (by omega : c < 4096)]
+        rw [h2]
+        exact congrArg (fun t => t ++ [sfx[c]!])
+          ((ih (pfx[c]!) hlt f (by omega) (by omega)).trans
+            (ih (pfx[c]!) hlt c (by omega) (by omega)).symm)
+
+/-- Setting an entry above the reachable chain does not change the chain. -/
+theorem lzwChain_set_eq {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    {fc : UInt8}
+    (hwf : ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c) :
+    ∀ (fuel c : Nat), c < nextCode →
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) fuel c =
+        lzwChain pfx sfx fuel c := by
+  intro fuel
+  induction fuel with
+  | zero => intro c _; rfl
+  | succ f ih =>
+    intro c hc
+    rw [lzwChain_succ, lzwChain_succ]
+    by_cases h256 : c < 256
+    · rw [if_pos h256, if_pos h256]
+    · rw [if_neg h256, if_neg h256]
+      by_cases h4096 : c < 4096
+      · rw [if_pos h4096, if_pos h4096]
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
+        rw [ih (pfx[c]!) (by have := hwf c (by omega) hc; omega)]
+      · rw [if_neg h4096, if_neg h4096]
+
+/-- The KwKwK chunk: after inserting `pfx[nextCode] := prev` and
+`sfx[nextCode] := fc`, expanding `nextCode` yields the expansion of `prev`
+with `fc` appended. -/
+theorem lzwExpand_kwkwk {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hnext : nextCode < 4096) (hprev : prev ≠ 4096)
+    (hszf : sfx.size = 4096)
+    {s : Array UInt8} (hexp : lzwExpand pfx sfx prev = some s)
+    {fc : UInt8} (hfc : lzwFirstChar pfx prev = some fc) :
+    lzwExpand (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode = some (s.push fc) := by
+  obtain ⟨hsz, hge, hle, hpv, hwf⟩ := hinv
+  have hpl : prev < nextCode := by
+    rcases hpv with hp | hp
+    · exact absurd hp hprev
+    · exact hp
+  have hwf' : ∀ c, 256 ≤ c → c < nextCode + 1 → (pfx.set! nextCode prev)[c]! < c :=
+    dict_set_ok hwf hpl hnext hsz
+  obtain ⟨s', hs'⟩ := lzwExpand_some hwf' (by omega) nextCode (by omega)
+  have hcont1 : s'.toList =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) 4096 nextCode :=
+    lzwExpand_content _ _ _ _ hs'
+  have hcont2 : s.toList = lzwChain pfx sfx 4096 prev := lzwExpand_content _ _ _ _ hexp
+  have hstable1 : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) 4096 nextCode =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) (nextCode + 1) nextCode :=
+    lzwChain_stable hwf' (by omega) nextCode 4096 (by omega) (by omega)
+  have hstep : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) (nextCode + 1) nextCode =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode prev ++ [fc] := by
+    rw [lzwChain_succ, if_neg (by omega : ¬ nextCode < 256),
+      if_pos (by omega : nextCode < 4096),
+      Array.getElem!_set!_self _ _ _ (by omega),
+      Array.getElem!_set!_self _ _ _ (by omega)]
+  have hset : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode prev =
+      lzwChain pfx sfx nextCode prev :=
+    lzwChain_set_eq (sfx := sfx) hwf nextCode prev hpl
+  have e1 : lzwChain pfx sfx nextCode prev = lzwChain pfx sfx (prev + 1) prev :=
+    lzwChain_stable hwf (by omega) prev nextCode (by omega) (by omega)
+  have e2 : lzwChain pfx sfx 4096 prev = lzwChain pfx sfx (prev + 1) prev :=
+    lzwChain_stable hwf (by omega) prev 4096 (by omega) (by omega)
+  have hs'list : s'.toList = (s.push fc).toList := by
+    rw [Array.toList_push, hcont1, hstable1, hstep, hset, e1, ← e2, ← hcont2]
+  have hs'' : s' = s.push fc := Array.toList_inj.mp hs'list
+  rw [hs''] at hs'
+  exact hs'
+
+
+/-- The KwKwK chunk is tagged with the dictionary's next code. -/
+theorem chunkOk_kwkwk {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hnext : nextCode < 4096) (hprev : prev ≠ 4096)
+    (hszf : sfx.size = 4096)
+    {s : Array UInt8} (hexp : lzwExpand pfx sfx prev = some s)
+    {fc : UInt8} (hfc : lzwFirstChar pfx prev = some fc) :
+    ChunkOkCode nextCode (s.push fc).toList :=
+  Or.inl ⟨pfx.set! nextCode prev, sfx.set! nextCode fc, by
+    simpa [Array.set!_eq_setIfInBounds, ← Array.toList_push, Array.toArray_toList] using
+      lzwExpand_kwkwk (sfx := sfx) (s := s) (fc := fc) hinv hnext hprev hszf hexp hfc⟩
+
+
+
+theorem lzwDecode_go_chunks_inv (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat)
+      (out : Array UInt8) (pfx : Array Nat) (sfx : Array UInt8) (out' : Array UInt8),
+      LzwInv nextCode prev pfx → sfx.size = 4096 →
+      lzwDecode.go input outCap fuel bitpos nextCode codeSize prev out pfx sfx = some out' →
+      ∃ chunks : List (List UInt8 × Nat), out'.toList = out.toList ++ (chunks.map Prod.fst).flatten ∧ ∀ p ∈ chunks, ChunkOkCode p.2 p.1 := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' hinv hszf h
+    simp [lzwDecode.go] at h
+    subst h
+    exact ⟨[], by simp, fun p hp => absurd hp (by simp)⟩
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' hinv hszf h
+    have hinvB : LzwInv nextCode prev pfx := hinv
+    obtain ⟨hszp, hge, hle, hpv, hwf⟩ := hinv
+    unfold lzwDecode.go at h
+    by_cases hdone : (out.size >= outCap && outCap != 0) = true
+    · simp only [hdone, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact ⟨[], by simp, fun p hp => absurd hp (by simp)⟩
+    · simp only [hdone, Bool.false_eq_true, ↓reduceIte] at h
+      cases hrc : lzwReadCode input bitpos codeSize with
+      | none =>
+        simp only [hrc, Option.some.injEq] at h
+        subst h
+        exact ⟨[], by simp, fun p hp => absurd hp (by simp)⟩
+      | some cp =>
+        rcases cp with ⟨code, bitpos1⟩
+        simp only [hrc] at h
+        by_cases h257 : (code == 257) = true
+        · simp only [h257, ↓reduceIte, Option.some.injEq] at h
+          subst h
+          exact ⟨[], by simp, fun p hp => absurd hp (by simp)⟩
+        · simp only [h257, Bool.false_eq_true, ↓reduceIte] at h
+          by_cases h256 : (code == 256) = true
+          · simp only [h256, ↓reduceIte] at h
+            exact ih bitpos1 258 9 4096 out pfx sfx out' (lzwInv_reset hinvB) hszf h
+          · simp only [h256, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases hprev : (prev == 4096) = true
+            · simp only [hprev, ↓reduceIte] at h
+              by_cases hc256 : code ≥ 256
+              · simp [hc256] at h
+              · simp only [hc256, ↓reduceIte] at h
+                by_cases hfull : out.size + 1 > outCap
+                · simp [hfull] at h
+                · simp only [hfull, ↓reduceIte] at h
+                  obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code
+                    (out.push (UInt8.ofNat code)) pfx sfx out'
+                    ⟨hszp, hge, hle, Or.inr (by omega), hwf⟩ hszf h
+                  exact ⟨([UInt8.ofNat code], code) :: chunks, by rw [hc1, Array.toList_push, List.append_assoc]; rfl, fun p hp => by
+                    rcases List.mem_cons.mp hp with rfl | hp
+                    · exact Or.inl ⟨pfx, sfx, lzwExpand_byte pfx sfx code (by omega)⟩
+                    · exact hc2 p hp⟩
+            · simp only [hprev, Bool.false_eq_true, ↓reduceIte] at h
+              have hprevlt : prev < nextCode := prev_lt_of_lzwInv hinvB hprev
+              have hprevne : prev ≠ 4096 := fun he => hprev (by simp [he])
+              by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+              · simp [hbad] at h
+              · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at h
+                have hcode : code ≤ nextCode := code_le_of_not_bad hbad
+                by_cases hkw : (code == nextCode) = true
+                · simp only [hkw, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    cases hfc : lzwFirstChar pfx prev <;> simp only [hfc] at h
+                    · exfalso
+                      have h1 := lzwFirstChar_expand pfx sfx prev s hexp
+                      rw [hfc] at h1
+                      exact nomatch h1
+                    · rename_i fc
+                      split at h
+                      · contradiction
+                      · rename_i hfull
+                        split at h
+                        · rename_i hnext
+                          have hchunk : ChunkOkCode nextCode (s.push fc).toList :=
+                            chunkOk_kwkwk hinvB hnext hprevne hszf hexp hfc
+                          obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out'
+                            (lzwInv_set hinvB hprevlt hnext hcode)
+                            (by rw [Array.size_set!]; exact hszf) h
+                          exact ⟨((s.push fc).toList, nextCode) :: chunks, by rw [hc1, foldl_push_array_toList, List.append_assoc]; rfl, fun p hp => by
+                            rcases List.mem_cons.mp hp with rfl | hp
+                            · exact hchunk
+                            · exact hc2 p hp⟩
+                        · rename_i hnf
+                          have h4096 : nextCode = 4096 := by omega
+                          obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out'
+                            (lzwInv_prev hinvB h4096 hcode) hszf h
+                          exact ⟨((s.push fc).toList, prev) :: chunks, by rw [hc1, foldl_push_array_toList, List.append_assoc]; rfl, fun p hp => by
+                            rcases List.mem_cons.mp hp with rfl | hp
+                            · exact Or.inr ⟨pfx, sfx, s, fc, hexp, hfc, Array.toList_push⟩
+                            · exact hc2 p hp⟩
+                · simp only [hkw, Bool.false_eq_true, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    split at h
+                    · contradiction
+                    · rename_i hfull
+                      split at h
+                      · rename_i hnext
+                        obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out'
+                          (lzwInv_set hinvB hprevlt hnext hcode)
+                          (by rw [Array.size_set!]; exact hszf) h
+                        exact ⟨(s.toList, code) :: chunks, by rw [hc1, foldl_push_array_toList, List.append_assoc]; rfl, fun p hp => by
+                          rcases List.mem_cons.mp hp with rfl | hp
+                          · exact Or.inl ⟨pfx, sfx, by simpa using hexp⟩
+                          · exact hc2 p hp⟩
+                      · rename_i hnf
+                        have h4096 : nextCode = 4096 := by omega
+                        obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out'
+                          (lzwInv_prev hinvB h4096 hcode) hszf h
+                        exact ⟨(s.toList, code) :: chunks, by rw [hc1, foldl_push_array_toList, List.append_assoc]; rfl, fun p hp => by
+                          rcases List.mem_cons.mp hp with rfl | hp
+                          · exact Or.inl ⟨pfx, sfx, by simpa using hexp⟩
+                          · exact hc2 p hp⟩
+
+theorem lzwDecode_chunks_inv {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat), out.toList = (chunks.map Prod.fst).flatten ∧
+      ∀ p ∈ chunks, ChunkOkCode p.2 p.1 := by
+  rw [lzwDecode] at h
+  obtain ⟨chunks, hc1, hc2⟩ := lzwDecode_go_chunks_inv input outCap _ 0 258 9 4096 #[] _ _ out lzwInv_init (by simp) h
+  exact ⟨chunks, by simpa using hc1, hc2⟩
+
+
+/-- Every output byte of the LZW decoder belongs to a recorded expansion
+(or is the KwKwK first character appended to one). -/
+theorem lzwDecode_mem_chunk {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) (v : UInt8) (hv : v ∈ out.toList) :
+    ∃ (pfx : Array Nat) (sfx : Array UInt8) (code : Nat) (s : Array UInt8),
+      lzwExpand pfx sfx code = some s ∧
+        (v ∈ s.toList ∨ lzwFirstChar pfx code = some v) := by
+  obtain ⟨chunks, hflat, hok⟩ := lzwDecode_chunks_code h
+  rw [hflat] at hv
+  rw [List.mem_flatten] at hv
+  obtain ⟨c, hc, hvc⟩ := hv
+  rw [List.mem_map] at hc
+  obtain ⟨p, hp, rfl⟩ := hc
+  rcases hok p hp with ⟨pfx, sfx, hexp⟩ | ⟨pfx, sfx, s, fc, hexp, hfc, heq⟩
+  · exact ⟨pfx, sfx, _, _, hexp, Or.inl (by simpa using hvc)⟩
+  · rw [heq] at hvc
+    rcases List.mem_append.mp hvc with hvs | hvf
+    · exact ⟨pfx, sfx, _, s, hexp, Or.inl hvs⟩
+    · rw [List.mem_singleton] at hvf
+      subst hvf
+      exact ⟨pfx, sfx, _, s, hexp, Or.inr hfc⟩
+
 end Dng
