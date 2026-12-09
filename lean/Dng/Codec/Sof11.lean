@@ -580,4 +580,13 @@ theorem sof11Predict_first_col (w : Nat) (hw : 0 < w) (samples : Array Nat) (y :
       rw [Nat.sub_mul, Nat.one_mul]
     simp [h0, hidx]
 
+
+/-- The first scanned sample is the seed plus the first differential. -/
+theorem sof11Scan_zero (w : Nat) (diffs : Array Int) (h : 0 < diffs.size) :
+    (sof11Scan w diffs)[0]'(by rw [sof11Scan_size]; exact h) =
+      ljpegWrap (128 + diffs.getD 0 0) := by
+  rw [sof11Scan_getElem w diffs h]
+  unfold sof11Pixel
+  rw [sof11Predict_zero]
+
 end Dng

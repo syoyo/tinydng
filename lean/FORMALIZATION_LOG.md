@@ -1383,3 +1383,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 109 (2026-12-09): first SOF11 sample
+
+- `Codec/Sof11.lean`: `sof11Scan_zero` - the first scanned sample is
+  `ljpegWrap (128 + diffs.getD 0 0)`, combining the element characterization
+  with the seed predictor lemma.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
