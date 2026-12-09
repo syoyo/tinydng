@@ -1275,3 +1275,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 98 (2026-12-09): decision-bit characterization
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_bit` - the bit is `false` exactly
+  when the code is in the low half (`code < split`).
+- `Codec/Sof11ArithInput.lean`: `arithInputBit_bit` - here the low half is
+  `true` (`b = code < split`), the opposite convention to `arithBit`; noted
+  in the doc comment.
+- `tests/Unit.lean`: the `arithInputBit` pins now also check the bit.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -145,11 +145,11 @@ def main : IO UInt32 := do
   let ib := arithInputBit 2048
     ({ data := ByteArray.mk #[7], pos := 0, range := 100, code := 10 } : ArithInput)
   failures := failures + (← check "arithInputBit renormalises"
-    (ib.map (fun x => (x.2.range, x.2.code, x.2.pos)) == some (12800, 2567, 1)))
+    (ib.map (fun x => (x.1, x.2.range, x.2.code, x.2.pos)) == some (true, 12800, 2567, 1)))
   let ib2 := arithInputBit 2048
     ({ data := ByteArray.mk #[7], pos := 0, range := 4096, code := 100 } : ArithInput)
   failures := failures + (← check "arithInputBit no renorm"
-    (ib2.map (fun x => (x.2.range, x.2.code, x.2.pos)) == some (2048, 100, 0)))
+    (ib2.map (fun x => (x.1, x.2.range, x.2.code, x.2.pos)) == some (true, 2048, 100, 0)))
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0

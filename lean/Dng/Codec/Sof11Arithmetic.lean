@@ -398,4 +398,22 @@ theorem sof11DecodeBytes_mem (w : Nat) (ps : List Nat) (st : ArithState)
   obtain ⟨v, hv, hbv⟩ := sof11ScanBytes_mem w (bitsToDiffs bs) hb
   exact ⟨bs, st1, v, hb1, hv, hbv⟩
 
+
+/-- The decision bit records which half the code fell into. -/
+theorem arithBit_bit (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) :
+    (b = true ↔ st.range * p / 4096 ≤ st.code) ∧
+    (b = false ↔ st.code < st.range * p / 4096) := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · split at h
+    · rename_i hlt
+      cases h
+      constructor <;> simp [hlt]
+    · rename_i hnlt
+      cases h
+      constructor <;> simp <;> omega
+
 end Dng

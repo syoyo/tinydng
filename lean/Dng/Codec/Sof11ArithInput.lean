@@ -963,4 +963,23 @@ theorem arithInputBits_pos_eq_add (ps : List Nat) :
         · exact ⟨k, by simp; omega, by omega⟩
         · exact ⟨k + 1, by simp; omega, by omega⟩
 
+
+/-- The decision bit records which half the code fell into. Note that here
+the low half is `true` (`b = st.code < split`), unlike `arithBit`. -/
+theorem arithInputBit_bit (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) :
+    (b = true ↔ st.code < st.range * p / 4096) ∧
+    (b = false ↔ st.range * p / 4096 ≤ st.code) := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      constructor <;> simp [hlt]
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      constructor <;> simp <;> omega
+
 end Dng
