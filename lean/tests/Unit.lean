@@ -95,6 +95,9 @@ def main : IO UInt32 := do
     (pb == some (#[10, 11, 12, 7, 7, 7] : Array UInt8)))
   failures := failures + (← check "packbits packet"
     (packbitsPacket (ByteArray.mk #[2, 10, 11, 12]) 0 == ([10, 11, 12] : List UInt8)))
+  failures := failures + (← check "packbits spec"
+    (pb == some (packbitsSpec
+      (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]).data.toList).toArray))
   -- PackBits tag cursor: literal then repeat, and a no-op is skipped.
   failures := failures + (← check "packbits tags"
     (packbitsTags (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]) 10 0 == [0, 4]))
