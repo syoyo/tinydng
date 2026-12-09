@@ -126,6 +126,23 @@ theorem arithInputBit_range_pos (p : Nat) (st : ArithInput) (b : Bool) (st' : Ar
         (Nat.sub_pos_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_not_lt hlt) hcode))
       omega
 
+/-- A successful renormalising decision leaves at least 8 bits of range. -/
+theorem arithInputBit_range_ge_256 (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) (hcode : st.code < st.range) :
+    256 ≤ st'.range := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact arithRenorm_range_ge_256 _ (Nat.lt_of_le_of_lt (Nat.zero_le _) hlt)
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact arithRenorm_range_ge_256 _
+        (Nat.sub_pos_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_not_lt hlt) hcode))
+
 /-- A successful renormalising decision keeps the byte cursor inside the
 input. -/
 theorem arithInputBit_pos_le (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
@@ -274,6 +291,46 @@ theorem arithInputBits_range_pos (ps : List Nat) :
         rcases h with ⟨rfl, rfl⟩
         exact ih st1 bs1 st2 hr (arithInputBit_range_pos p st b st1 hb hcode)
           (arithInputBit_code_lt_range p st b st1 hb hcode)
+
+/-- Decoding leaves at least 8 bits of range, or did nothing at all. -/
+theorem arithInputBits_range_ge_256_or (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → st.code < st.range →
+      256 ≤ st'.range ∨ (ps = [] ∧ st' = st) := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hcode
+    right
+    constructor
+    · rfl
+    · simp [arithInputBits] at h
+      exact h.2.symm
+  | cons p ps ih =>
+    intro st bs st' h hcode
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have h1range : 256 ≤ st1.range := arithInputBit_range_ge_256 p st b st1 hb hcode
+      have h1code : st1.code < st1.range := arithInputBit_code_lt_range p st b st1 hb hcode
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨_, rfl⟩
+        rcases ih st1 bs1 st2 hr h1code with hge | ⟨hps, hst⟩
+        · exact Or.inl hge
+        · exact Or.inl (by subst hst; exact h1range)
+
+/-- Decoding a nonempty probability list leaves at least 8 bits of range. -/
+theorem arithInputBits_range_ge_256 (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → ps ≠ [] → st.code < st.range →
+      256 ≤ st'.range := by
+  intro st bs st' h hne hcode
+  rcases arithInputBits_range_ge_256_or ps st bs st' h hcode with hge | ⟨hps, _⟩
+  · exact hge
+  · exact absurd hps hne
 
 /-- Decoding a probability list keeps the byte cursor inside the input. -/
 theorem arithInputBits_pos_le (ps : List Nat) :

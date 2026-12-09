@@ -497,3 +497,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 27 (2026-12-09): renormalised range floor
+
+- `Codec/Sof11ArithInput.lean`: `arithInputBit_range_ge_256` (a successful
+  decision leaves at least 8 bits of range), `arithInputBits_range_ge_256_or`
+  (a decode either leaves range ≥ 256 or did nothing), and
+  `arithInputBits_range_ge_256` (a nonempty probability list leaves
+  range ≥ 256).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
