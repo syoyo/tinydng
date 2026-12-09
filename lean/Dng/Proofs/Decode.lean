@@ -2078,4 +2078,37 @@ theorem strip_hdisj_segs {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {
     (Classical.choice h1) (Classical.choice h2)
 
 
+theorem tile_hdisj_segs {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : ImageInfo}
+    {w h spp : Nat} {planar : UInt16} {segs : Array Segment}
+    (hd : buildTileSegments doc ifdIndex st img w h spp planar = .ok segs)
+    (hsize : st.tileOffsets.size ≤ 2 ^ 32)
+    (htw : 0 < img.tileWidth.toNat) (htl : 0 < img.tileLength.toNat)
+    (hacross : 0 < ceilDivU64 w img.tileWidth.toNat)
+    (hper : 0 < ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat)
+    (hw32 : w < 2 ^ 32) (hh32 : h < 2 ^ 32)
+    (htw32 : img.tileWidth.toNat < 2 ^ 32) (htl32 : img.tileLength.toNat < 2 ^ 32)
+    (hpi : ∀ s ∈ segs, s.index.toNat /
+      (ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat) < 2 ^ 16)
+    (hxi : ∀ s ∈ segs, (s.index.toNat %
+        (ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat) %
+        ceilDivU64 w img.tileWidth.toNat) * img.tileWidth.toNat < 2 ^ 32)
+    (hyi : ∀ s ∈ segs, (s.index.toNat %
+        (ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat) /
+        ceilDivU64 w img.tileWidth.toNat) * img.tileLength.toNat < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      ∀ s ∈ segs, s.index.toNat <
+        ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat)
+    (hwp : 0 < img.width.toNat)
+    (hps : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
+    {s1 s2 : Segment} (hs1 : s1 ∈ segs.toList) (hs2 : s2 ∈ segs.toList) (hne : s1 ≠ s2)
+    (i : Nat) :
+    Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+    ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) := by
+  intro h1 h2
+  exact tile_hdisj_mem hd hsize htw htl hacross hper hw32 hh32 htw32 htl32 hpi hxi hyi hpl hwp hps
+    (by simpa using hs1) (by simpa using hs2) hne i (Classical.choice h1) (Classical.choice h2)
+
+
 end Dng
