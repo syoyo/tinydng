@@ -252,4 +252,59 @@ theorem sof11DecodeBytes_pair_toNat (w : Nat) (ps : List Nat) (st : ArithState)
     exact sof11ScanBytes_pair_toNat w (bitsToDiffs bs)
       (by rw [sof11Scan_size, bitsToDiffs_size]; exact hi)
 
+
+/-- A decision strictly decreases the range when the probability is strictly
+between 0 and 4096 and the range is already at least 4096. -/
+theorem arithBit_range_lt (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) (hp0 : 0 < p) (hp : p < 4096)
+    (hrange : 4096 ≤ st.range) : st'.range < st.range := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    have hsplit_lt : st.range * p / 4096 < st.range := by
+      rw [Nat.div_lt_iff_lt_mul (by decide : 0 < 4096)]
+      exact Nat.mul_lt_mul_of_pos_left hp (by omega)
+    have hsplit_pos : 0 < st.range * p / 4096 := by
+      apply Nat.div_pos
+      · have := Nat.mul_le_mul hrange hp0
+        simpa using this
+      · decide
+    split at h
+    · rename_i hlt
+      cases h
+      exact hsplit_lt
+    · rename_i hnlt
+      cases h
+      show st.range - st.range * p / 4096 < st.range
+      omega
+
+/-- Decoding a nonempty probability list strictly decreases the range when
+every probability is strictly between 0 and 4096 and the range is at least
+4096. -/
+theorem arithBits_range_lt (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') →
+      (∀ p ∈ ps, 0 < p ∧ p < 4096) → 4096 ≤ st.range → ps ≠ [] →
+      st'.range < st.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hall hrange hne
+    exact absurd rfl hne
+  | cons p ps ih =>
+    intro st bs st' h hall hrange _
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have hp := hall p (by simp)
+      have h1 := arithBit_range_lt p st b st1 hb hp.1 hp.2 hrange
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact Nat.lt_of_le_of_lt (arithBits_range_le ps st1 bs1 st2 hr) h1
+
 end Dng

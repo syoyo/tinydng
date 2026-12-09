@@ -857,3 +857,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 59 (2026-12-09): strict range decrease for arithmetic decisions
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_range_lt` - a decision strictly
+  decreases the range when `0 < p < 4096` and `4096 ≤ range`
+  (`split < range` by `Nat.div_lt_iff_lt_mul`, `split > 0` from the range
+  bound), and `arithBits_range_lt` - a nonempty probability list strictly
+  decreases it (first step strict, tail non-increasing via
+  `arithBits_range_le`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
