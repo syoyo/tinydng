@@ -315,3 +315,27 @@ bash tests/check_no_sorry.sh
   segment provenance, the dispatch result and the per-layout lemmas.
 - Verification: every step gated with `lake build` (97 jobs) and
   `check_no_sorry.sh`.
+
+### Pass 13 (2026-12-09): LzwInv-threaded LZW chunk spec
+
+- Restored the dictionary-chain helpers `lzwChain_stable`, `lzwChain_set_eq`,
+  `lzwExpand_kwkwk`, `chunkOk_kwkwk` (dropped when the tagged spec was
+  weakened to `prev`) and the LZW byte-provenance wrapper
+  `lzwDecode_mem_chunk`.
+- `lzwDecode_go_chunks_inv` / `lzwDecode_chunks_inv`: the chunk spec now
+  threads `LzwInv nextCode prev pfx` and `sfx.size = 4096` through the loop.
+  - clear code: `lzwInv_reset`;
+  - initial-code branch: `prev := code` with `code < 256` keeps the
+    invariant;
+  - dictionary update: `lzwInv_set` with `prev < nextCode`
+    (`prev_lt_of_lzwInv`), `nextCode < 4096`, `code ≤ nextCode`
+    (`code_le_of_not_bad`), and `sfx.size` re-established with
+    `Array.size_set!`;
+  - full dictionary: `lzwInv_prev` with `nextCode = 4096`;
+  - KwKwK: the `fc`-appended chunk is tagged `nextCode` via
+    `chunkOk_kwkwk` in the update branch and `prev` when the dictionary is
+    full; the `lzwFirstChar = none` sub-branch is impossible under the
+    invariant (`lzwFirstChar_expand`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart image and 11/11
+  generated corpus images matched.

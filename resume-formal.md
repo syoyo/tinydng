@@ -1,23 +1,22 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-10 (pass 13)
+Last updated: 2026-12-09 (pass 14)
 
 **State: everything originally planned is complete and committed** (Phases 1–4,
 opcode invariants, predictor value specs, scatter addressing spec, decode value
 specs through decodeImage_get, the segment-disjointness chain, PackBits
-refinement and LZW output/chunk specs). The only open refinement is threading
-`LzwInv` through `lzwDecode_go_chunks_code` so the KwKwK chunk is tagged with
-`nextCode` inside the loop (the committed version tags it with `prev`, which is
-still an actual code it expands, and `chunkOk_kwkwk` proves the `nextCode` tag
-under `LzwInv` as a standalone fact).
+refinement, LZW output/chunk specs, and the `LzwInv`-threaded chunk spec
+`lzwDecode_go_chunks_inv`/`lzwDecode_chunks_inv`).
 
-All supporting lemmas for that final refinement are committed:
-`LzwInv`, `lzwInv_init/reset/set/prev`, `dict_set_ok`, `code_le_of_not_bad`,
-`prev_lt_of_lzwInv`, `chunkOk_kwkwk`, `lzwChain_set_eq`, `lzwChain_stable`,
-`lzwExpand_kwkwk`. What remains is the branch-scope plumbing inside the loop
-induction; a fresh session should rewrite the threaded theorem from a blank
-page (invariant in the statement from the start) rather than retrofitting the
-committed proof.
+In the threaded spec the KwKwK chunk is tagged with `nextCode` whenever the
+dictionary is updated (`chunkOk_kwkwk`); when the dictionary is full the code
+4096 cannot expand, so that branch keeps the `prev` tag. The
+`lzwFirstChar = none` KwKwK sub-branch is closed by contradiction under
+`LzwInv` (`lzwFirstChar_expand`), so every surviving KwKwK chunk in the
+update branch carries the `nextCode` tag. The supporting dictionary-chain
+lemmas (`lzwChain_stable`, `lzwChain_set_eq`, `lzwExpand_kwkwk`,
+`chunkOk_kwkwk`) and the LZW byte-provenance wrapper `lzwDecode_mem_chunk`
+are restored and committed alongside it.
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 

@@ -10,18 +10,25 @@ invariants, predictor value specs, scatter addressing through
 PackBits refinement (`packbitsDecode_spec`), and LZW output/chunk specs
 (`lzwDecode_chunks`, `lzwDecode_chunks_code`, `lzwDecode_mem_chunk`).
 
-## Open item: LzwInv-threaded LZW chunk theorem
+## Done: LzwInv-threaded LZW chunk theorem
 
-Goal: thread `LzwInv nextCode prev pfx` (and `sfx.size = 4096`) through
+Status: complete. `lzwDecode_go_chunks_inv` / `lzwDecode_chunks_inv` in
+`lean/Dng/Proofs/Lzw.lean` thread `LzwInv nextCode prev pfx` and
+`sfx.size = 4096` through the loop; the KwKwK chunk is tagged `nextCode`
+in the dictionary-update branch (`chunkOk_kwkwk`) and `prev` when the
+dictionary is full (4096 cannot expand). The `lzwFirstChar = none`
+sub-branch is impossible under the invariant. `lake build` (97 jobs),
+`check_no_sorry.sh`, `dngunit` and `dngdiff` all pass.
+
+Historical goal: thread `LzwInv nextCode prev pfx` (and `sfx.size = 4096`) through
 `lzwDecode_go_chunks_code` so the **KwKwK chunk is tagged with `nextCode`**
 inside the loop (the committed version tags it with `prev`, which is still an
 actual code it expands; `chunkOk_kwkwk` proves the `nextCode` tag under
 `LzwInv` as a standalone fact).
 
-Why not done: the branch-scope plumbing in the ~10-branch loop induction.
+Why it was hard: the branch-scope plumbing in the ~10-branch loop induction.
 Each `split at h` creates an inaccessible hypothesis; the invariant must be
-updated per branch and the `ih` call arity/order re-aligned. Many attempts
-ended with the turn budget spent mid-edit.
+updated per branch and the `ih` call arity/order re-aligned.
 
 ### Approach that should work
 
