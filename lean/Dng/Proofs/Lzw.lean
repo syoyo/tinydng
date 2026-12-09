@@ -884,4 +884,16 @@ theorem lzwExpand_kwkwk {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : N
   exact hs'
 
 
+/-- The KwKwK chunk is tagged with the dictionary's next code. -/
+theorem chunkOk_kwkwk {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hnext : nextCode < 4096) (hprev : prev ≠ 4096)
+    (hszf : sfx.size = 4096)
+    {s : Array UInt8} (hexp : lzwExpand pfx sfx prev = some s)
+    {fc : UInt8} (hfc : lzwFirstChar pfx prev = some fc) :
+    ChunkOkCode nextCode (s.push fc).toList :=
+  Or.inl ⟨pfx.set! nextCode prev, sfx.set! nextCode fc, by
+    simpa [Array.set!_eq_setIfInBounds, ← Array.toList_push, Array.toArray_toList] using
+      lzwExpand_kwkwk (sfx := sfx) (s := s) (fc := fc) hinv hnext hprev hszf hexp hfc⟩
+
+
 end Dng
