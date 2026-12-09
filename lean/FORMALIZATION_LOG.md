@@ -351,6 +351,9 @@ bash tests/check_no_sorry.sh
   `nextCode` (the full-dictionary case would need a read code 4096, which a
   ≤12-bit read cannot produce), so `chunkOk_kwkwk` applies in every
   surviving KwKwK branch. `lzwDecode_chunks_codes` is the public wrapper.
+  `lzwCodes_length_le` bounds the sequence length by the fuel and
+  `lzwCodes_lt_4096` shows every listed code is a valid 12-bit code when the
+  cursor starts with `codeSize ≤ 12`.
 - `Proofs/PackBits.lean`: `packbitsPacket` is the per-packet emission and
   `PacketOk` says a chunk is exactly one packet's bytes;
   `packbitsDecodeGo_chunks` / `packbitsDecode_chunks` prove the output is a
