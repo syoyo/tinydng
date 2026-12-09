@@ -1373,9 +1373,10 @@ tinydng_status tinydng_writer_create(tinydng_context *ctx,
     }
   }
   td_add_short(&w->w, TD_TAG_COMPRESSION, comp);
-  if (comp == TINYDNG_COMPRESSION_NEW_JPEG) {
-    td_add_short(&w->w, TD_TAG_PREDICTOR, w->ljpeg_predictor);
-  }
+  /* No TIFF Predictor tag for lossless JPEG: the Annex-H selector lives in
+     the SOS header.  Emitting the selector as tag 317 made readers apply a
+     TIFF horizontal (2) / floating-point (3) predictor on top of the LJPEG
+     reconstruction (found by the Lean differential corpus). */
   td_add_short(&w->w, TD_TAG_PHOTOMETRIC, photo);
   td_add_short(&w->w, TD_TAG_SAMPLES_PER_PIXEL, spp);
   {

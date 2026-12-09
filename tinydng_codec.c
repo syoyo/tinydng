@@ -89,6 +89,15 @@ static tinydng_status td_compute_geom(tinydng_context *ctx,
     out_bps = 8; /* baseline/lossy JPEG decodes to 8-bit */
   } else if (img->compression == TINYDNG_COMPRESSION_OLD_JPEG ||
              img->compression == TINYDNG_COMPRESSION_NEW_JPEG) {
+    /* JPEG sample precision is at most 16 bits (T.81 SOF3 P <= 16): a larger
+       BitsPerSample tag is malformed (agrees with the Lean model; found by
+       dngfuzz on the LJPEG corpus). */
+    if (g->bps == 0u || g->bps > 16u) {
+      td_set_error(err, TINYDNG_E_UNSUPPORTED, TINYDNG_STAGE_DECODE, 0, 0, 0,
+                   "unsupported bits per sample %u for JPEG compression",
+                   (unsigned)g->bps);
+      return TINYDNG_E_UNSUPPORTED;
+    }
     /* bps<=8 => baseline JPEG preview (8-bit); else lossless JPEG (16-bit). */
     out_bps = (g->bps <= 8) ? 8 : 16;
   } else if (g->bps <= 8) {
@@ -1569,7 +1578,13 @@ static int td_decode_one_segment(td_decode_par *par, const tinydng_segment *seg,
   if (st != TINYDNG_OK) {
     return 0;
   }
-  if (!gseg->packed && !td_apply_predictor(ctx, gseg, target, bw, bh, err)) {
+  /* TIFF Predictor (tag 317) belongs to LZW/Deflate-style byte codecs; JPEG
+     strips carry their own prediction (Annex-H selector / DCT), so a stray
+     Predictor tag on compression 7/34892 is ignored, as the Lean model does. */
+  if (!gseg->packed &&
+      par->img->compression != TINYDNG_COMPRESSION_NEW_JPEG &&
+      par->img->compression != TINYDNG_COMPRESSION_LOSSY_JPEG &&
+      !td_apply_predictor(ctx, gseg, target, bw, bh, err)) {
     if (!err || err->status == TINYDNG_OK) {
       td_set_error(err, TINYDNG_E_DECODE, TINYDNG_STAGE_DECODE, 0, 0, 0,
                    "predictor failed");

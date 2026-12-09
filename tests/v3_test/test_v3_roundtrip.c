@@ -2,6 +2,10 @@
    metadata, and decode_region/decode_segment consistency. Self-contained. */
 #include "td_test_util.h"
 
+/* Annex-H predictor selector for non-arithmetic lossless JPEG round-trips
+   (0 => writer default). */
+static uint8_t g_ljpeg_pred = 0;
+
 static int roundtrip(tinydng_context* ctx, const char* name, uint16_t comp,
                      int rgb, uint16_t bps, uint32_t W, uint32_t H,
                      int big_endian, int arithmetic) {
@@ -39,6 +43,8 @@ static int roundtrip(tinydng_context* ctx, const char* name, uint16_t comp,
     wo.ljpeg_arithmetic = 1;
     wo.ljpeg_predictor = 4;
     wo.ljpeg_restart_interval_mcus = (uint16_t)W;
+  } else if (g_ljpeg_pred) {
+    wo.ljpeg_predictor = g_ljpeg_pred;
   }
 
   if (tinydng_write_memory(ctx, &wi, &wo, &blob, &blob_len, &e) != TINYDNG_OK) {
@@ -352,6 +358,21 @@ int main(void) {
             65, 0, 1);
   roundtrip(ctx, "ljpeg SOF11 rgb16", TINYDNG_COMPRESSION_NEW_JPEG, 1, 16, 64,
             49, 0, 1);
+  /* Every Annex-H selector must round-trip.  Regression: the writer used to
+     copy the selector into the TIFF Predictor tag, which the reader then
+     applied as horizontal differencing (2) or rejected (3). */
+  {
+    uint8_t p;
+    char nm[48];
+    for (p = 1; p <= 7; p++) {
+      g_ljpeg_pred = p;
+      snprintf(nm, sizeof(nm), "ljpeg pred%u mono16", (unsigned)p);
+      roundtrip(ctx, nm, TINYDNG_COMPRESSION_NEW_JPEG, 0, 16, 37, 21, 0, 0);
+      snprintf(nm, sizeof(nm), "ljpeg pred%u rgb16", (unsigned)p);
+      roundtrip(ctx, nm, TINYDNG_COMPRESSION_NEW_JPEG, 1, 16, 19, 13, 0, 0);
+    }
+    g_ljpeg_pred = 0;
+  }
   printf("== DNG metadata ==\n");
   test_dng_metadata(ctx);
   printf("== region/segment ==\n");
