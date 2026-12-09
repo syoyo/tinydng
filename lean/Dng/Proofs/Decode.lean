@@ -2111,4 +2111,13 @@ theorem tile_hdisj_segs {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {i
     (by simpa using hs1) (by simpa using hs2) hne i (Classical.choice h1) (Classical.choice h2)
 
 
+/-- A successful checked push onto the empty array yields the singleton list. -/
+theorem pushSegmentChecked_empty {doc : Document} {ifdIndex : UInt32} {tag : UInt16}
+    {seg : Segment} {segs : Array Segment}
+    (h : pushSegmentChecked doc ifdIndex tag #[] seg = .ok segs) :
+    segs.toList = [seg] := by
+  rw [← pushSegmentChecked_ok h]
+  simp
+
+
 end Dng
