@@ -154,8 +154,100 @@ static void emit_written(const char *dir, tinydng_context *ctx) {
   }
 }
 
+/* ---- LJPEG coverage (`./gen <outdir> lj`): predictors 1..7, spp 1..4,
+   noisy data, restart intervals, tiled layouts with edge padding ---- */
+static uint32_t lj_rng = 0x1234567u;
+static uint16_t lj_next(void) {
+  lj_rng = lj_rng * 1664525u + 1013904223u;
+  return (uint16_t)(lj_rng >> 16);
+}
+static void emit_lj_one(const char *dir, tinydng_context *ctx, const char *name,
+                        uint32_t w, uint32_t h, uint16_t spp, uint8_t pred,
+                        uint16_t restart, int noisy) {
+  size_t n = (size_t)w * h * spp, i;
+  uint16_t *px = (uint16_t *)malloc(n * 2);
+  tinydng_write_image wi; tinydng_write_options wo;
+  uint8_t *out; size_t osz; tinydng_error err;
+  char nm[96];
+  if (!px) return;
+  for (i = 0; i < n; i++)
+    px[i] = noisy ? lj_next()
+                  : (uint16_t)(((i % (w * spp)) * 97u + (i / (w * spp)) * 31u) & 0xfffu);
+  memset(&wi, 0, sizeof(wi)); memset(&wo, 0, sizeof(wo));
+  wi.width = w; wi.height = h; wi.samples_per_pixel = spp; wi.bits_per_sample = 16;
+  wi.data = (const uint8_t *)px; wi.data_size = n * 2;
+  wo.compression = TINYDNG_COMPRESSION_NEW_JPEG; wo.as_dng = 1;
+  wo.ljpeg_predictor = pred; wo.ljpeg_restart_interval_mcus = restart;
+  snprintf(nm, sizeof(nm), "%s.dng", name);
+  if (tinydng_write_memory(ctx, &wi, &wo, &out, &osz, &err) == TINYDNG_OK) {
+    dump(dir, nm, out, osz); tinydng_buffer_free(ctx, out);
+  } else { fprintf(stderr, "%s: %s\n", name, err.message); }
+  free(px);
+}
+static void emit_lj_tiled(const char *dir, tinydng_context *ctx, const char *name,
+                          uint32_t w, uint32_t h, uint32_t tw, uint32_t th, uint16_t spp) {
+  tinydng_write_io io; tinydng_writer *wr = NULL; tinydng_error err;
+  tinydng_write_image wi; tinydng_write_options wo; tinydng_tiling tl;
+  uint32_t tx, ty, ntx = (w + tw - 1) / tw, nty = (h + th - 1) / th;
+  uint16_t *tile = (uint16_t *)malloc((size_t)tw * th * spp * 2);
+  uint8_t *out; size_t osz; char nm[96];
+  if (!tile) return;
+  memset(&wi, 0, sizeof(wi)); memset(&wo, 0, sizeof(wo)); memset(&tl, 0, sizeof(tl));
+  wi.width = w; wi.height = h; wi.samples_per_pixel = spp; wi.bits_per_sample = 16;
+  wo.compression = TINYDNG_COMPRESSION_NEW_JPEG; wo.as_dng = 1;
+  tl.tile_width = tw; tl.tile_length = th;
+  if (tinydng_write_io_open_memory(ctx, &io, &err) != TINYDNG_OK) { free(tile); return; }
+  if (tinydng_writer_create(ctx, io, &wi, &wo, &tl, &wr, &err) != TINYDNG_OK) {
+    fprintf(stderr, "%s create: %s\n", name, err.message);
+    if (io.close) io.close(&io);
+    free(tile); return;
+  }
+  for (ty = 0; ty < nty; ty++)
+    for (tx = 0; tx < ntx; tx++) {
+      uint32_t cw = (tx + 1) * tw > w ? w - tx * tw : tw;
+      uint32_t ch = (ty + 1) * th > h ? h - ty * th : th;
+      size_t i, n = (size_t)cw * ch * spp;
+      for (i = 0; i < n; i++)
+        tile[i] = (uint16_t)((lj_next() & 0x3ffu) + tx * 1000u + ty * 3000u);
+      if (tinydng_writer_write_tile(wr, ty * ntx + tx, tile, &err) != TINYDNG_OK)
+        fprintf(stderr, "%s tile: %s\n", name, err.message);
+    }
+  if (tinydng_writer_finish(wr, &err) == TINYDNG_OK &&
+      tinydng_write_io_memory_take(ctx, &io, &out, &osz, &err) == TINYDNG_OK) {
+    snprintf(nm, sizeof(nm), "%s.dng", name);
+    dump(dir, nm, out, osz); tinydng_buffer_free(ctx, out);
+  } else { fprintf(stderr, "%s finish: %s\n", name, err.message); }
+  if (io.close) io.close(&io);
+  free(tile);
+}
+static void emit_ljpeg_matrix(const char *dir, tinydng_context *ctx) {
+  char nm[64]; int p, c;
+  for (p = 1; p <= 7; p++) {
+    snprintf(nm, sizeof(nm), "lj_pred%d", p);
+    emit_lj_one(dir, ctx, nm, 24, 17, 1, (uint8_t)p, 0, 0);
+  }
+  for (c = 2; c <= 4; c++) {
+    snprintf(nm, sizeof(nm), "lj_spp%d", c);
+    emit_lj_one(dir, ctx, nm, 13, 9, (uint16_t)c, 1, 0, 0);
+  }
+  emit_lj_one(dir, ctx, "lj_noise", 32, 32, 1, 1, 0, 1);
+  emit_lj_one(dir, ctx, "lj_noise_pred6", 32, 32, 1, 6, 0, 1);
+  emit_lj_one(dir, ctx, "lj_restart", 16, 16, 1, 1, 16, 0);
+  emit_lj_tiled(dir, ctx, "lj_tiled", 40, 24, 16, 16, 1);
+  emit_lj_tiled(dir, ctx, "lj_tiled_spp2", 20, 20, 16, 16, 2);
+}
+
 int main(int argc, char **argv) {
   const char *dir = (argc > 1) ? argv[1] : ".";
+  if (argc > 2 && strcmp(argv[2], "lj") == 0) {
+    tinydng_context *lctx = tinydng_context_create(NULL, NULL);
+    if (!lctx) return 1;
+    printf("generating LJPEG coverage seeds into %s\n", dir);
+    emit_ljpeg_matrix(dir, lctx);
+    tinydng_context_destroy(lctx);
+    printf("done: %d seeds\n", g_n);
+    return 0;
+  }
   uint8_t pix16[8 * 8 * 2], pix32[8 * 8 * 4], pk12[8 * 8 * 2], pk14[8 * 8 * 2];
   int i;
   tinydng_context *ctx = tinydng_context_create(NULL, NULL);

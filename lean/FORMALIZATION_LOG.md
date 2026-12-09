@@ -1538,3 +1538,36 @@ Validation sweep after pass 14 (same day):
   `ljpegDecodeMulti_eq_spec`.  M1 is complete for both decode paths.
 - Verification: capped `lake build` green, `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 18/18 matched.
+
+### Pass 120 (2026-12-10): M2 - LJPEG differential corpus; model + C bug fixes
+
+- `tests/gen_v3_corpus.c`: `gen <dir> lj` emits a 15-file LJPEG coverage set
+  into `tests/corpus/ljpeg/` (Annex-H selectors 1..7, 2..4 interleaved
+  components, noise, restart markers, padded edge tiles mono/spp2), added
+  to `dngdiff`'s corpus, `sanitize.sh`, and partly to the default fuzz set.
+  `dngfuzz` now accepts positional paths, as its doc comment promised.
+- Lean model bugs found:
+  - `ljpegPredictor`: the first row (y = 0, x > 0) used the selected
+    predictor with above = ul = 0; T.81 H.1.2.1 requires the left
+    neighbour.  Selectors 2/6/7 decoded wrong (1/4/5 coincide with left).
+  - `decodeBlock` rejected multi-component LJPEG although the verified
+    `ljpegDecodeMulti` existed; the guard is removed.
+  - `tileSegment` cropped edge tiles to the image, so every codec read
+    edge tiles with the wrong stride; tiles now carry full TileWidth x
+    TileLength block dims (C `td_block_dims`), the scatter crops.
+    `tileSegment_w_le`/`_h_le` simplify accordingly.
+  - SOF3 components must be 1x1 sampled (C rejects otherwise).
+  - `bpsBad` folds a JPEG bps > 16 rejection into the bits-per-sample guard
+    (proof hypotheses restated with it).
+- C bugs found (fixed in d39603c): the writer emitted the LJPEG selector as
+  the TIFF Predictor tag (selectors 2 and 3 did not round-trip); the
+  decoder applied TIFF predictors to JPEG strips; JPEG strips accepted
+  BitsPerSample > 16.
+- Harness pitfalls: the FFI oracle builds from the `ffi/v3/` snapshot, not
+  the root sources (sync it after C changes), and Lake does not relink
+  `dngdiff`/`dngfuzz` when only `ffi-build/*.a` changes (delete the two
+  binaries to force a relink).
+- Verification: capped `lake build` green, `check_no_sorry.sh` ok, `dngunit`
+  ok, `dngdiff` 33 files / 33 images matched, `dngfuzz` 5600 mutants over
+  six seeds / 0 divergences, `sanitize.sh` clean (33 files), C `ctest` 7/8
+  (v3_streamwrite needs the absent pixel3.dng; unrelated).

@@ -132,6 +132,11 @@ def fuzzCorpus : List String :=
   , "tests/corpus/tests_data/packbits_rgb8.tiff"
   , "tests/corpus/tests_data/deflate_rgb8.tiff"
   , "tests/corpus/tests_data/planar_lzw_rgb8.tiff"
+  , "tests/corpus/ljpeg/seed_01_lj_pred2.dng"
+  , "tests/corpus/ljpeg/seed_06_lj_pred7.dng"
+  , "tests/corpus/ljpeg/seed_08_lj_spp3.dng"
+  , "tests/corpus/ljpeg/seed_12_lj_restart.dng"
+  , "tests/corpus/ljpeg/seed_13_lj_tiled.dng"
   ]
 
 structure Options where
@@ -157,7 +162,9 @@ def parseArgs : List String → Options → Except String Options
   | "--dump" :: v :: rest, o => parseArgs rest { o with dumpDir := some v }
   | "--keep" :: v :: rest, o => parseArgs rest { o with keepDir := some v }
   | "--no-keep" :: rest, o => parseArgs rest { o with keepDir := none }
-  | flag :: _, _ => .error s!"unknown argument: {flag}"
+  | arg :: rest, o =>
+    if arg.startsWith "--" then .error s!"unknown argument: {arg}"
+    else parseArgs rest { o with files := o.files ++ [arg] }
 
 def sanitizeName (s : String) : String :=
   s.map (fun c => if c.isAlphanum || c == '.' || c == '-' || c == '_' then c else '_')

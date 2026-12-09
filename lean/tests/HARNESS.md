@@ -10,8 +10,12 @@ The corpus lives under `tests/corpus/` (ignored by Git):
 - `tests/corpus/colorchart.dng`
 - `tests/corpus/tests_data/*.tiff`
 - `tests/corpus/generated/seed_*.tif[f]`
+- `tests/corpus/ljpeg/seed_*_lj_*.dng`
 
-`tests/gen_v3_corpus.c` generates the `generated/seed_*` fixtures.  The
+`tests/gen_v3_corpus.c` generates the `generated/seed_*` fixtures
+(`gen <dir>`) and, in a separate run, the LJPEG coverage set
+(`gen <dir> lj`: Annex-H selectors 1..7, 2..4 components, noise, restart
+markers, padded edge tiles) into `tests/corpus/ljpeg/`.  The
 `tests_data` fixtures are the small TIFFs used by the C v3 tests.  The
 corpus is intentionally not committed; CI/local runs must create it first.
 `dngfuzz` skips missing corpus files with a warning, so the generated corpus

@@ -980,8 +980,7 @@ theorem decodeImage_fold (doc : Document) (img : ImageInfo)
     (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
-    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
-      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbps : ¬ (bpsBad img = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
     decodeImage doc img =
       foldlMError (decodeSegment doc img) img.segments.toList
@@ -997,8 +996,7 @@ theorem decodeImage_single (doc : Document) (img : ImageInfo) (seg : Segment)
     (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
-    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
-      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbps : ¬ (bpsBad img = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
     decodeImage doc img =
       decodeSegment doc img
@@ -1018,8 +1016,7 @@ theorem decodeImage_single_get (doc : Document) (img : ImageInfo) (seg : Segment
     (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
-    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
-      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbps : ¬ (bpsBad img = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
     (hwp : 0 < img.width.toNat)
     (hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true))
@@ -1205,8 +1202,7 @@ theorem decodeImage_get (doc : Document) (img : ImageInfo) (final : Array UInt8)
     (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
-    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
-      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbps : ¬ (bpsBad img = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
     (hwp : 0 < img.width.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
@@ -1315,7 +1311,7 @@ theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
     · rw [if_pos h2] at h
       simp [decodeFail] at h
     · rw [if_neg h2] at h
-      by_cases h3 : (img.bitsPerSample.toNat == 0 || (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true
+      by_cases h3 : bpsBad img = true
       · rw [if_pos h3] at h
         simp [decodeFail] at h
       · rw [if_neg h3] at h
@@ -1805,32 +1801,14 @@ theorem tileSegment_w_le (st : ParsedIFD) (img : ImageInfo) (w h tw tl across pe
     (hw32 : w < 2 ^ 32) (htw32 : tw < 2 ^ 32) :
     (tileSegment st img w h tw tl across perPlane i).w.toNat ≤ tw := by
   unfold tileSegment
-  dsimp only
-  rw [if_pos (show perPlane > 0 by omega), if_pos (show across > 0 by omega)]
-  split
-  · rename_i hlt
-    rw [Bool.and_eq_true] at hlt
-    simp only [UInt32.toNat_ofNat']
-    have h2 : w - (i % perPlane % across) * tw < tw := by simpa using hlt.2
-    have hmod := Nat.mod_le (w - (i % perPlane % across) * tw) (2 ^ 32)
-    omega
-  · simpa using Nat.mod_le tw (2 ^ 32)
+  simpa using Nat.mod_le tw (2 ^ 32)
 
 theorem tileSegment_h_le (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
     (hacross : 0 < across) (hper : 0 < perPlane)
     (hh32 : h < 2 ^ 32) (htl32 : tl < 2 ^ 32) :
     (tileSegment st img w h tw tl across perPlane i).h.toNat ≤ tl := by
   unfold tileSegment
-  dsimp only
-  rw [if_pos (show perPlane > 0 by omega), if_pos (show across > 0 by omega)]
-  split
-  · rename_i hlt
-    rw [Bool.and_eq_true] at hlt
-    simp only [UInt32.toNat_ofNat']
-    have h2 : h - (i % perPlane / across) * tl < tl := by simpa using hlt.2
-    have hmod := Nat.mod_le (h - (i % perPlane / across) * tl) (2 ^ 32)
-    omega
-  · simpa using Nat.mod_le tl (2 ^ 32)
+  simpa using Nat.mod_le tl (2 ^ 32)
 
 /-- Two destination witnesses on distinct tile segments cannot share a byte. -/
 theorem tileSegment_overlap {st : ParsedIFD} {img : ImageInfo}
@@ -2213,8 +2191,7 @@ theorem decodeImage_get_nodisj (doc : Document) (img : ImageInfo) (final : Array
     (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
-    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
-      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbps : ¬ (bpsBad img = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
     (hwp : 0 < img.width.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))

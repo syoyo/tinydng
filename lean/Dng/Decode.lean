@@ -121,13 +121,12 @@ def decodeBlock (doc : Document) (img : ImageInfo) (seg : Segment)
     (bw bh effSpp : Nat) : Except Error (Array UInt8) := do
   let blk ←
     if img.compression == 7 && img.bitsPerSample.toNat > 8 then
-      if effSpp != 1 then
-        decodeFail .unsupported "LJPEG with multiple components unsupported"
-      else
-        let raw ← segmentInput doc seg seg.byteCount.toNat
-        match ljpegDecodeBytes raw bw bh effSpp with
-        | some lj => pure lj
-        | none => decodeFail .decode "lossless JPEG decode failed"
+      -- `ljpegDecodeBytes` dispatches multi-component (interleaved) frames
+      -- to the verified `ljpegDecodeMulti` scan.
+      let raw ← segmentInput doc seg seg.byteCount.toNat
+      match ljpegDecodeBytes raw bw bh effSpp with
+      | some lj => pure lj
+      | none => decodeFail .decode "lossless JPEG decode failed"
     else
       decodeBlockStored doc img seg bw bh effSpp
   if blk.size != bw * bh * effSpp * outBytesFor img.bitsPerSample.toNat then
@@ -155,6 +154,13 @@ def decodeSegment (doc : Document) (img : ImageInfo) (out : Array UInt8)
       let block ← decodeBlock doc img seg bw bh effSpp
       pure (scatterBlock out block seg bw bh spp effSpp ob w h planar)
 
+/-- Unsupported `BitsPerSample`: zero, 17..31, > 32, or above 16 on a JPEG
+strip (JPEG precision is at most 16 bits; C: `td_geom_init`). -/
+def bpsBad (img : ImageInfo) : Bool :=
+  let bps := img.bitsPerSample.toNat
+  bps == 0 || (bps > 16 && bps != 32) ||
+    ((img.compression == 6 || img.compression == 7) && bps > 16)
+
 def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) := do
   let w := img.width.toNat
   let h := img.height.toNat
@@ -164,7 +170,7 @@ def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) 
     decodeFail .parse "invalid decode geometry"
   if img.planarConfiguration != 1 && img.planarConfiguration != 2 then
     decodeFail .parse "invalid planar configuration"
-  if bps == 0 || (bps > 16 && bps != 32) then
+  if bpsBad img then
     decodeFail .unsupported "unsupported bits per sample"
   if w * h > (1 <<< 30) then
     decodeFail .bounds "image too large"

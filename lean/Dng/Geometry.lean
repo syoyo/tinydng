@@ -30,8 +30,13 @@ def tileSegment (st : ParsedIFD) (img : ImageInfo)
   let y := row * tl
   let off := st.tileOffsets[i]!
   let bc := st.tileByteCounts[i]!
-  let sw := if x < w && w - x < tw then w - x else tw
-  let sh := if y < h && h - y < tl then h - y else tl
+  -- Tiles are always decoded at full TileWidth x TileLength (TIFF 6.0: edge
+  -- tiles are padded), as C's `td_block_dims` does; the scatter crops the
+  -- padding against the image bounds.  Cropping here made every codec read
+  -- edge tiles with the wrong row stride (found by the LJPEG tiled corpus).
+  let _ := (w, h)
+  let sw := tw
+  let sh := tl
   let plane := if perPlane > 0 then i / perPlane else 0
   { offset := off, byteCount := bc, index := i.toUInt32,
     x := x.toUInt32, y := y.toUInt32, w := sw.toUInt32, h := sh.toUInt32,

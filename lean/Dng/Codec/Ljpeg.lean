@@ -158,8 +158,9 @@ def parseJpeg (d : ByteArray) (pos fuel : Nat) (st : JpegInfo) : Option JpegInfo
               let comps := (List.range nf).toArray.map (fun c =>
                 let base := pos + 10 + c * 3
                 (d[base]!.toNat, d[base + 1]!.toNat, d[base + 2]!.toNat))
-              let idsOk := comps.all (fun (_cid, hv, tq) =>
-                (hv >>> 4) != 0 && (hv &&& 15) != 0 && tq == 0)
+              -- Lossless DNG frames are unsubsampled: C's decoder rejects any
+              -- component whose H/V sampling is not 1x1 (found by dngfuzz).
+              let idsOk := comps.all (fun (_cid, hv, tq) => hv == 0x11 && tq == 0)
               let uniq := (List.range nf).all (fun i =>
                 (List.range i).all (fun j => comps[i]!.1 != comps[j]!.1))
               if !idsOk || !uniq then none
@@ -289,8 +290,12 @@ def ljpegPredictor (w : Nat) (info : JpegInfo)
   let above : Int := if y == 0 then 0 else (samples[idx - w]! : Int)
   let ul : Int :=
     if x == 0 || y == 0 then 0 else (samples[idx - w - 1]! : Int)
+  -- ITU T.81 H.1.2.1: the first row always predicts from the left (Ra) and
+  -- the first column from above (Rb); the selected predictor applies only
+  -- to interior samples.
   if x == 0 && y == 0 then Int.ofNat (1 <<< (info.precision - 1))
   else if x == 0 then above
+  else if y == 0 then left
   else predictorValue info.predictor left above ul
 
 /-- One pixel of a lossless-JPEG scan.  This is factored out of the decoder so
