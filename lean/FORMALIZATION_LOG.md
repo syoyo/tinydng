@@ -459,3 +459,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 23 (2026-12-09): end-to-end cursor advance bound
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_spec` now also
+  concludes `st'.pos ≤ st.pos + ps.length`, composing the length bound with
+  the size, containment and monotonicity facts.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
