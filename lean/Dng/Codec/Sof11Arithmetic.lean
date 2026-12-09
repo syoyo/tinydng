@@ -361,4 +361,26 @@ theorem arithBits_range_lt (ps : List Nat) :
         rcases h with ⟨rfl, rfl⟩
         exact Nat.lt_of_le_of_lt (arithBits_range_le ps st1 bs1 st2 hr) h1
 
+
+/-- End-to-end SOF11 byte path over the plain arithmetic kernel: two output
+bytes per probability, and the returned state keeps the code inside a
+positive range that never grew, with a non-increasing code. -/
+theorem sof11DecodeBytes_spec (w : Nat) (ps : List Nat) (st : ArithState)
+    {out : Array UInt8} {st' : ArithState}
+    (h : sof11DecodeBytes w ps st = some (out, st'))
+    (hcode : st.code < st.range) (hrange : 0 < st.range) :
+    out.size = 2 * ps.length ∧ st'.code < st'.range ∧ 0 < st'.range ∧
+      st'.range ≤ st.range ∧ st'.code ≤ st.code := by
+  have hsize : out.size = 2 * ps.length := sof11DecodeBytes_size w ps st h
+  unfold sof11DecodeBytes at h
+  cases hb : arithBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact ⟨hsize, arithBits_code_lt_range ps st bs st1 hb hcode,
+      arithBits_range_pos ps st bs st1 hb hrange hcode,
+      arithBits_range_le ps st bs st1 hb, arithBits_code_le ps st bs st1 hb⟩
+
 end Dng

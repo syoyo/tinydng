@@ -956,3 +956,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 67 (2026-12-09): end-to-end spec for the plain SOF11 kernel
+
+- `Codec/Sof11Arithmetic.lean`: `sof11DecodeBytes_spec` - a successful
+  `sof11DecodeBytes` with a code inside a positive range outputs two bytes
+  per probability, returns a code inside a positive range, never grows the
+  range and never increases the code (bundling the kernel invariants).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
