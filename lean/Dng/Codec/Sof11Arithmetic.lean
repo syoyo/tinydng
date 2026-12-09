@@ -383,4 +383,19 @@ theorem sof11DecodeBytes_spec (w : Nat) (ps : List Nat) (st : ArithState)
       arithBits_range_pos ps st bs st1 hb hrange hcode,
       arithBits_range_le ps st bs st1 hb, arithBits_code_le ps st bs st1 hb⟩
 
+
+/-- Byte provenance of the SOF11 byte path: every output byte is the low or
+high byte of some scanned sample of the decoded bit stream. -/
+theorem sof11DecodeBytes_mem (w : Nat) (ps : List Nat) (st : ArithState)
+    {out : Array UInt8} {st' : ArithState}
+    (h : sof11DecodeBytes w ps st = some (out, st'))
+    {b : UInt8} (hb : b ∈ out.toList) :
+    ∃ (bs : List Bool) (st1 : ArithState) (v : Nat),
+      arithBits ps st = some (bs, st1) ∧
+      v ∈ (sof11Scan w (bitsToDiffs bs)).toList ∧
+      (b = UInt8.ofNat (v &&& 255) ∨ b = UInt8.ofNat ((v >>> 8) &&& 255)) := by
+  obtain ⟨bs, st1, hb1, _, rfl, _⟩ := sof11DecodeBytes_pair_toNat w ps st h
+  obtain ⟨v, hv, hbv⟩ := sof11ScanBytes_mem w (bitsToDiffs bs) hb
+  exact ⟨bs, st1, v, hb1, hv, hbv⟩
+
 end Dng

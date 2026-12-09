@@ -1207,3 +1207,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 91 (2026-12-09): ArithState byte provenance
+
+- `Codec/Sof11Arithmetic.lean`: `sof11DecodeBytes_mem` - every output byte of
+  the plain SOF11 byte path is the low or high byte of some scanned sample of
+  the decoded bit stream (the ArithState analogue of the ArithInput result).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
