@@ -270,5 +270,38 @@ theorem literal_chunk_eq (input : ByteArray) (ip cnt : Nat)
   simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h3]
 
 
+/-- Mapping a constant over a range is a replicate. -/
+theorem range_map_const (n : Nat) (v : UInt8) :
+    (List.range n).map (fun _ => v) = List.replicate n v := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range_succ, List.map_append, ih]
+    simp [List.replicate_succ']
+
+/-- Appending respects prefixes on the right. -/
+theorem append_of_prefix {α : Type} {m m' : List α} (h : m <+: m') (l : List α) :
+    l ++ m <+: l ++ m' := by
+  obtain ⟨l', hl⟩ := h
+  exact ⟨l', by simp [hl, List.append_assoc]⟩
+
+/-- Declarative PackBits expansion of a byte stream. -/
+def packbitsSpec : List UInt8 → List UInt8
+  | [] => []
+  | b :: rest =>
+    let n : Int := (b.toNat : Int) - (if b.toNat ≥ 128 then 256 else 0)
+    if n ≥ 0 then
+      rest.take (n.toNat + 1) ++ packbitsSpec (rest.drop (n.toNat + 1))
+    else if b.toNat == 128 then packbitsSpec rest
+    else match rest with
+      | v :: rest' => List.replicate (1 - n).toNat v ++ packbitsSpec rest'
+      | [] => []
+termination_by l => l.length
+decreasing_by
+  all_goals
+    simp only [List.length_cons, List.length_drop]
+    omega
+
+
 end Dng
 
