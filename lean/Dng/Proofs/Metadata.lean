@@ -584,33 +584,26 @@ theorem applyDngTag_preserves_metaOk {doc : Document} {ifdIndex : UInt32}
   all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
   all_goals (try (subst h))
   all_goals (try (cases h))
-  all_goals (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩)
   all_goals (first
-    | (simp only [mergeFixed_size, pad_size, h1, h2, h3, h4, h5, h6, h7, h8, h9,
-        h10, h11, h12, h13, h14, h15, h16, h17])
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).cfa_pattern)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).cfa_planeColor)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_blackLevel)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_whiteLevel)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_colorMatrix1)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_colorMatrix2)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_forwardMatrix1)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_forwardMatrix2)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cameraCalibration1)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cameraCalibration2)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_analogBalance)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_asShotNeutral)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_dngVersion)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_activeArea)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_profileToneCurve)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_noiseProfile)
-    | (exact (parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩).raw_cr2Slices))
+    | exact parseOpcodeList_preserves_metaOk _ _ _ ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17⟩
+    | exact ⟨by simp only [mergeFixed_size, pad_size, h1], by simp only [mergeFixed_size, pad_size, h2],
+        by simp only [mergeFixed_size, pad_size, h3], by simp only [mergeFixed_size, pad_size, h4],
+        by simp only [mergeFixed_size, pad_size, h5], by simp only [mergeFixed_size, pad_size, h6],
+        by simp only [mergeFixed_size, pad_size, h7], by simp only [mergeFixed_size, pad_size, h8],
+        by simp only [mergeFixed_size, pad_size, h9], by simp only [mergeFixed_size, pad_size, h10],
+        by simp only [mergeFixed_size, pad_size, h11], by simp only [mergeFixed_size, pad_size, h12],
+        by simp only [mergeFixed_size, pad_size, h13], by simp only [mergeFixed_size, pad_size, h14],
+        by simp only [mergeFixed_size, pad_size, h15], by simp only [mergeFixed_size, pad_size, h16],
+        by simp only [mergeFixed_size, pad_size, h17]⟩)
 
-/-- `parseExifInto` preserves the fixed-capacity bundle: its entry loop skips
-zero-size entries and otherwise applies `applyDngTag`, which preserves `MetaOk`. -/
-theorem parseExifInto_preserves_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32}
+/-- Generic `parseExifInto` preservation: any property kept by every
+successful `applyDngTag` step is kept by the whole EXIF entry loop.  The
+metadata, opcode and segment invariants are instances. -/
+theorem parseExifInto_preserves (P : ImageInfo → Prop)
+    (hP : ∀ {doc ifdIndex img out e}, applyDngTag doc ifdIndex img e = .ok out → P img → P out)
+    {doc : Document} {off : Nat} {ifdIndex : UInt32}
     {img out : ImageInfo} (h : parseExifInto doc off ifdIndex img = .ok out)
-    (hin : MetaOk img) : MetaOk out := by
+    (hin : P img) : P out := by
   unfold parseExifInto at h
   dsimp only at h
   repeat (first
@@ -629,7 +622,7 @@ theorem parseExifInto_preserves_metaOk {doc : Document} {off : Nat} {ifdIndex : 
   all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
   all_goals (try (cases h))
   all_goals (rename_i hloop)
-  all_goals (refine forIn_except_preserves (List.range _) _ MetaOk ?_ ?_ img hin out hloop)
+  all_goals (refine forIn_except_preserves (List.range _) _ P ?_ ?_ img hin out hloop)
   all_goals
     intro i s t hstep hb
     split at hstep
@@ -642,7 +635,14 @@ theorem parseExifInto_preserves_metaOk {doc : Document} {off : Nat} {ifdIndex : 
         · cases hstep
         · rename_i o ho
           simp only [pure, Except.pure, Except.ok.injEq] at hstep
-          first | (cases hstep; exact applyDngTag_preserves_metaOk ho hb) | (cases hstep)
+          first | (cases hstep; exact hP ho hb) | (cases hstep)
+
+/-- `parseExifInto` preserves the fixed-capacity bundle: its entry loop skips
+zero-size entries and otherwise applies `applyDngTag`, which preserves `MetaOk`. -/
+theorem parseExifInto_preserves_metaOk {doc : Document} {off : Nat} {ifdIndex : UInt32}
+    {img out : ImageInfo} (h : parseExifInto doc off ifdIndex img = .ok out)
+    (hin : MetaOk img) : MetaOk out := by
+  exact parseExifInto_preserves MetaOk (fun h hb => applyDngTag_preserves_metaOk h hb) h hin
 
 set_option backward.split false
 set_option linter.unusedSimpArgs false
@@ -964,39 +964,8 @@ theorem applyEntry_segments {doc : Document} {ifdIndex : UInt32} {st st' : Parse
 `applyDngTag`, which preserves segments). -/
 theorem parseExifInto_segments {doc : Document} {off : Nat} {ifdIndex : UInt32} {img out : ImageInfo}
     (h : parseExifInto doc off ifdIndex img = .ok out) : out.segments = img.segments := by
-  unfold parseExifInto at h
-  dsimp only at h
-  repeat (first
-    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
-    | (simp only [bind, Except.bind, pure, Except.pure] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
-  all_goals (try (cases h))
-  all_goals (refine forIn_except_preserves (List.range _) _ (fun s : ImageInfo => s.segments = img.segments) ?_ ?_ img rfl _ (by assumption))
-  all_goals
-    intro i s t hstep hb
-    split at hstep
-    · cases hstep
-    · rename_i e _
-      split at hstep
-      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
-        try (cases hstep)
-        try (exact hb)
-      · split at hstep
-        · cases hstep
-        · rename_i o ho
-          simp only [pure, Except.pure, Except.ok.injEq] at hstep
-          try (cases hstep)
-          try (rw [applyDngTag_segments ho, hb])
+  exact parseExifInto_preserves (fun i => i.segments = img.segments)
+    (fun h hb => (applyDngTag_segments h).trans hb) h rfl
 
 /-- A `forIn` loop starting from `{}` whose steps preserve `image.segments`
 leaves `image.segments = #[]`. -/
@@ -1659,38 +1628,7 @@ theorem applyDngTag_preserves_opcodeOk {doc : Document} {ifdIndex : UInt32}
 theorem parseExifInto_preserves_opcodeOk {doc : Document} {off : Nat} {ifdIndex : UInt32}
     {img out : ImageInfo} (h : parseExifInto doc off ifdIndex img = .ok out)
     (hin : OpcodeOk img) : OpcodeOk out := by
-  unfold parseExifInto at h
-  dsimp only at h
-  repeat (first
-    | (split at h; all_goals (try (simp [throw, bind, Except.bind] at h)))
-    | (simp only [bind, Except.bind, pure, Except.pure] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (split at h))
-  all_goals (try (simp [throw, bind, Except.bind] at h))
-  all_goals (try (simp only [pure, Except.pure, Except.ok.injEq] at h))
-  all_goals (try (cases h))
-  all_goals (rename_i hloop)
-  all_goals (refine forIn_except_preserves (List.range _) _ OpcodeOk ?_ ?_ img hin out hloop)
-  all_goals
-    intro i s t hstep hb
-    split at hstep
-    · cases hstep
-    · rename_i e _
-      split at hstep
-      · simp only [pure, Except.pure, Except.ok.injEq] at hstep
-        first | (cases hstep; exact hb) | (cases hstep)
-      · split at hstep
-        · cases hstep
-        · rename_i o ho
-          simp only [pure, Except.pure, Except.ok.injEq] at hstep
-          first | (cases hstep; exact applyDngTag_preserves_opcodeOk ho hb) | (cases hstep)
+  exact parseExifInto_preserves OpcodeOk (fun h hb => applyDngTag_preserves_opcodeOk h hb) h hin
 
 set_option maxHeartbeats 1000000
 /-- `applyEntry` preserves the opcode content bundle. -/

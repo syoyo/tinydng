@@ -1484,3 +1484,25 @@ Validation sweep after pass 14 (same day):
   `tests_data` TIFFs, and colorchart.
 - Verification: capped `lake build` green (99 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 18 files / 18 images matched.
+
+### Pass 117 (2026-12-10): profile-driven proof speedups in Metadata
+
+- Profiled the four largest proof files under `tests/capped.sh`
+  (`-Dprofiler=true`).  `Proofs/Metadata.lean` dominated (~150 s cumulative
+  simp); `trace.profiler` pinned it on `applyDngTag_preserves_metaOk` (46 s)
+  and `parseExifInto_preserves_metaOk` (42 s).  Note: `trace.profiler`
+  inflates heartbeats and causes spurious timeouts; time with plain
+  `-Dprofiler=true` or `/usr/bin/time`.
+- `applyDngTag_preserves_metaOk`: the 17-way field split with a per-field
+  `first` cascade (simp, then up to 16 failing `exact`s) is replaced by one
+  `first` per branch: the whole opcode-list bundle, else an anonymous
+  constructor of 17 `simp only` field proofs.  46 s -> 18 s.
+- `parseExifInto_preserves` (new): generic preservation of any
+  `applyDngTag`-stable property through the EXIF loop.
+  `parseExifInto_preserves_metaOk`, `parseExifInto_preserves_opcodeOk` and
+  `parseExifInto_segments` are now one-line instances (-92 lines, three
+  case-split proofs collapsed into one).  Replacing its bare `simp` with
+  `simp only` made it slower (whnf timeout) and was reverted.
+- File wall time 46.7 s -> 40.3 s; incremental capped `lake build` 45 s.
+- Verification: capped `lake build` green (99 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 18/18 matched.
