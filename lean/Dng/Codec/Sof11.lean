@@ -349,6 +349,28 @@ theorem sof11Scan_getElem_lt_65536 (w : Nat) (diffs : Array Int) {i : Nat}
   (sof11Scan_getElem_bounds w diffs hi).1
 
 
+
+private theorem flatMap_pair_getElem? (l : List Nat) (f g : Nat → UInt8) :
+    ∀ i,
+      (l.flatMap (fun v => [f v, g v]))[2 * i]? = (l[i]?).map f ∧
+      (l.flatMap (fun v => [f v, g v]))[2 * i + 1]? = (l[i]?).map g := by
+  intro i
+  induction l generalizing i with
+  | nil => simp
+  | cons x xs ih =>
+    rw [List.flatMap_cons]
+    cases i with
+    | zero => simp
+    | succ j =>
+      have e1 : 2 * (j + 1) = 2 * j + 2 := by omega
+      have e2 : 2 * (j + 1) + 1 = 2 * j + 2 + 1 := by omega
+      rw [e2, e1, List.getElem?_append_right (by simp), List.getElem?_append_right (by simp)]
+      simp only [List.length_cons, List.length_nil]
+      have e3 : 2 * j + 2 - 2 = 2 * j := by omega
+      have e4 : 2 * j + 2 + 1 - 2 = 2 * j + 1 := by omega
+      rw [e3, e4]
+      simpa using ih j
+
 /-- Byte-level content of the SOF11 scan: each sample contributes its low
 byte followed by its high byte (little endian). -/
 theorem sof11ScanBytes_toList (w : Nat) (diffs : Array Int) :
@@ -373,5 +395,28 @@ theorem sof11ScanBytes_mem (w : Nat) (diffs : Array Int) {b : UInt8}
   rcases hb with rfl | rfl
   · exact Or.inl rfl
   · exact Or.inr rfl
+
+
+/-- Indexed byte-pair form: the bytes at `2i` and `2i+1` are the low and high
+bytes of the `i`-th sample (both sides are `none` past the end). -/
+theorem sof11ScanBytes_getElem? (w : Nat) (diffs : Array Int) (i : Nat) :
+    (sof11ScanBytes w diffs).toList[2 * i]? =
+      ((sof11Scan w diffs).toList[i]?).map (fun v => UInt8.ofNat (v &&& 255)) ∧
+    (sof11ScanBytes w diffs).toList[2 * i + 1]? =
+      ((sof11Scan w diffs).toList[i]?).map (fun v => UInt8.ofNat ((v >>> 8) &&& 255)) := by
+  rw [sof11ScanBytes_toList]
+  exact flatMap_pair_getElem? _ _ _ _
+
+/-- The little-endian byte pair reconstructs a 16-bit sample. -/
+theorem sample_low_high (v : Nat) (h : v < 65536) :
+    (v &&& 255) + ((v >>> 8) &&& 255) * 256 = v := by
+  have h1 : v &&& 255 = v % 256 := by
+    rw [show (255 : Nat) = 2 ^ 8 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod,
+      show (2 : Nat) ^ 8 = 256 by decide]
+  have h2 : (v >>> 8) &&& 255 = v / 256 % 256 := by
+    rw [Nat.shiftRight_eq_div_pow, show (255 : Nat) = 2 ^ 8 - 1 by decide,
+      Nat.and_two_pow_sub_one_eq_mod, show (2 : Nat) ^ 8 = 256 by decide]
+  rw [h1, h2]
+  omega
 
 end Dng

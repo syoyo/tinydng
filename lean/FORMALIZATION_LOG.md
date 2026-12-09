@@ -729,3 +729,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 47 (2026-12-09): indexed SOF11 byte pairs and little-endian round-trip
+
+- `Codec/Sof11.lean`: `flatMap_pair_getElem?` (indexing a flatMap of byte
+  pairs), `sof11ScanBytes_getElem?` - the bytes at `2i`/`2i+1` are the low
+  and high bytes of the `i`-th sample, and `sample_low_high` -
+  `(v &&& 255) + ((v >>> 8) &&& 255) * 256 = v` for `v < 65536`, so the pair
+  reconstructs the sample.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
