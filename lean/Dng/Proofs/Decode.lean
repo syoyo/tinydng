@@ -1627,4 +1627,12 @@ theorem strip_hdisj {st : ParsedIFD} {img : ImageInfo} {h rows strips i1 i2 k : 
     hpl hw hps1 hps2 k o1 o2)
 
 
+theorem stripSegment_index (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat)
+    (hi : i < 2 ^ 32) :
+    (stripSegment st img h rows strips i).index.toNat = i := by
+  unfold stripSegment
+  dsimp only
+  rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt hi]
+
+
 end Dng
