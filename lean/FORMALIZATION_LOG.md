@@ -1147,3 +1147,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 86 (2026-12-09): LZW chunk-tag interval and size decomposition
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_interval` - getElem-indexed
+  version of the 12-bit tag/membership fact (with the length bound), and
+  `lzwDecode_chunks_sum` - the decoded size is the sum of the chunk sizes,
+  from the flatten equation.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

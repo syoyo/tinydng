@@ -1592,4 +1592,36 @@ theorem lzwDecode_chunk_tags_map_get! {input : ByteArray} {outCap : Nat}
   rw [htake, get!_eq_getElem_of_lt htake_i, get!_eq_getElem_of_lt hlen]
   exact List.getElem_take
 
+
+/-- getElem-indexed interval form: every chunk tag is a valid 12-bit code
+that occurs in the mirrored code sequence. -/
+theorem lzwDecode_chunk_tags_interval {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.length ≤ (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length ∧
+      ∀ (i : Nat) (hi : i < chunks.length),
+        (chunks[i]'hi).2 < 4096 ∧
+          (chunks[i]'hi).2 ∈ lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096 := by
+  obtain ⟨chunks, hc1, hc2, hlen, hget⟩ := lzwDecode_chunk_tags_getElem h
+  refine ⟨chunks, hc1, hc2, hlen, fun i hi => ?_⟩
+  have hi' : i < (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length := by
+    omega
+  rw [hget i hi hi']
+  exact ⟨lzwCodes_lt_4096 input _ _ _ _ _ (by omega) _ (List.getElem_mem hi'),
+    List.getElem_mem hi'⟩
+
+/-- The decoded size is the sum of the chunk sizes. -/
+theorem lzwDecode_chunks_sum {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      out.size = (chunks.map (fun p => p.1.length)).sum := by
+  obtain ⟨chunks, hc1, hc2⟩ := lzwDecode_chunks_code h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := congrArg List.length hc1
+  simpa [List.length_flatten, List.length_map, Array.length_toList, Function.comp_def] using hlen
+
 end Dng
