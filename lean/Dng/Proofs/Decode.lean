@@ -1425,4 +1425,51 @@ theorem stripSegment_y (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat
   rw [if_pos hstrips, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hy]
 
 
+theorem stripSegment_h_le (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat)
+    (hstrips : 0 < strips) (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32) :
+    (stripSegment st img h rows strips i).h.toNat ≤ rows := by
+  unfold stripSegment
+  dsimp only
+  rw [if_pos hstrips]
+  split
+  · simp
+  · split
+    · rename_i hlt
+      simp
+      omega
+    · simp
+      omega
+
+/-- Two destination witnesses on distinct strip segments cannot share a byte. -/
+theorem stripSegment_overlap {st : ParsedIFD} {img : ImageInfo} {h rows strips i j dyi dyj : Nat}
+    (hrows : 0 < rows) (hstrips : 0 < strips)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hpi : i / strips < 2 ^ 16) (hpj : j / strips < 2 ^ 16)
+    (hyi : (i % strips) * rows < 2 ^ 32) (hyj : (j % strips) * rows < 2 ^ 32)
+    (hdyi : dyi < (stripSegment st img h rows strips i).h.toNat)
+    (hdyj : dyj < (stripSegment st img h rows strips j).h.toNat)
+    (hcell : (stripSegment st img h rows strips i).y.toNat + dyi =
+      (stripSegment st img h rows strips j).y.toNat + dyj)
+    (hplane : (stripSegment st img h rows strips i).plane.toNat =
+      (stripSegment st img h rows strips j).plane.toNat) :
+    i = j := by
+  have hi := stripSegment_coords st img h rows strips i hrows hstrips hpi hyi
+  have hj := stripSegment_coords st img h rows strips j hrows hstrips hpj hyj
+  have hyl := stripSegment_y st img h rows strips i hstrips hyi
+  have hyr := stripSegment_y st img h rows strips j hstrips hyj
+  have hli : dyi < rows :=
+    Nat.lt_of_lt_of_le hdyi (stripSegment_h_le st img h rows strips i hstrips h32 hrows32)
+  have hlj : dyj < rows :=
+    Nat.lt_of_lt_of_le hdyj (stripSegment_h_le st img h rows strips j hstrips h32 hrows32)
+  have hloc : i % strips = j % strips := by
+    rw [hyl, hyr] at hcell
+    exact gridLoc_inj hrows hcell hli hlj
+  have hloc' : (stripSegment st img h rows strips i).y.toNat / rows =
+      (stripSegment st img h rows strips j).y.toNat / rows := by
+    rw [hyl, hyr, Nat.mul_comm (i % strips) rows, Nat.mul_comm (j % strips) rows,
+      Nat.mul_div_cancel_left _ hrows, Nat.mul_div_cancel_left _ hrows]
+    exact hloc
+  rw [← hi, ← hj, hplane, hloc']
+
+
 end Dng
