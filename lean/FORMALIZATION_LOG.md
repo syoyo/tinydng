@@ -1287,3 +1287,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 99 (2026-12-09): fold-step characterization of decoded bits
+
+- `Codec/Sof11Arithmetic.lean`: `arithBits_cons` - the decoded bit list is
+  the head decision cons the tail bits (the recursive step of the fold).
+- `Codec/Sof11ArithInput.lean`: `arithInputBits_cons` - same for the
+  renormalising kernel.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

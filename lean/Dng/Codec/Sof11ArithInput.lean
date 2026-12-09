@@ -982,4 +982,18 @@ theorem arithInputBit_bit (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInp
       cases h
       constructor <;> simp <;> omega
 
+
+/-- One fold step: the bit list is the head decision cons the tail bits. -/
+theorem arithInputBits_cons (p : Nat) (ps : List Nat) (st : ArithInput) :
+    arithInputBits (p :: ps) st =
+      (match arithInputBit p st with
+       | none => none
+       | some (b, st1) => (arithInputBits ps st1).map (fun x => (b :: x.1, x.2))) := by
+  cases h : arithInputBit p st with
+  | none => simp [arithInputBits, h]
+  | some x =>
+    rcases x with ⟨b, st1⟩
+    simp only [arithInputBits, h]
+    cases arithInputBits ps st1 <;> simp
+
 end Dng

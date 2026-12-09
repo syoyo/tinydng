@@ -416,4 +416,18 @@ theorem arithBit_bit (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
       cases h
       constructor <;> simp <;> omega
 
+
+/-- One fold step: the bit list is the head decision cons the tail bits. -/
+theorem arithBits_cons (p : Nat) (ps : List Nat) (st : ArithState) :
+    arithBits (p :: ps) st =
+      (match arithBit p st with
+       | none => none
+       | some (b, st1) => (arithBits ps st1).map (fun x => (b :: x.1, x.2))) := by
+  cases h : arithBit p st with
+  | none => simp [arithBits, h]
+  | some x =>
+    rcases x with ⟨b, st1⟩
+    simp only [arithBits, h]
+    cases arithBits ps st1 <;> simp
+
 end Dng
