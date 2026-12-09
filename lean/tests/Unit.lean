@@ -98,6 +98,26 @@ def main : IO UInt32 := do
   failures := failures + (← check "lzwExpand root"
     (lzwExpand (Array.replicate 4096 0) (Array.replicate 4096 0) 5 ==
       some (#[5] : Array UInt8)))
+  -- Arithmetic kernel: the range is one of the two split pieces.
+  let ab1 := arithBit 2048 ({ range := 4096, code := 100 } : ArithState)
+  failures := failures + (← check "arithBit split branch"
+    (ab1.map (fun x => (x.1, x.2.range, x.2.code)) == some (false, 2048, 100)))
+  let ab2 := arithBit 2048 ({ range := 4096, code := 3000 } : ArithState)
+  failures := failures + (← check "arithBit remainder branch"
+    (ab2.map (fun x => (x.1, x.2.range, x.2.code)) == some (true, 2048, 952)))
+  -- Renormalisation restores the 256 floor.
+  let rn := arithRenorm ({ data := ByteArray.mk #[7], pos := 0, range := 100, code := 5 } : ArithInput)
+  failures := failures + (← check "arithRenorm range floor"
+    (rn.range == 25600 && rn.pos == 1 && rn.code == 1287))
+  -- A decision that renormalises advances the cursor and shifts the code.
+  let ib := arithInputBit 2048
+    ({ data := ByteArray.mk #[7], pos := 0, range := 100, code := 10 } : ArithInput)
+  failures := failures + (← check "arithInputBit renormalises"
+    (ib.map (fun x => (x.2.range, x.2.code, x.2.pos)) == some (12800, 2567, 1)))
+  let ib2 := arithInputBit 2048
+    ({ data := ByteArray.mk #[7], pos := 0, range := 4096, code := 100 } : ArithInput)
+  failures := failures + (← check "arithInputBit no renorm"
+    (ib2.map (fun x => (x.2.range, x.2.code, x.2.pos)) == some (2048, 100, 0)))
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0

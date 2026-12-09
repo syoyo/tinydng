@@ -1045,3 +1045,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 76 (2026-12-09): dngunit checks for the arithmetic-kernel invariants
+
+- `tests/Unit.lean`: concrete checks pinning `arithBit`'s two range cases
+  (including the bit convention: `false` for the low half), the
+  `arithRenorm` 256 floor with code shift and cursor advance, and
+  `arithInputBit` with and without renormalisation.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
