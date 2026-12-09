@@ -297,3 +297,21 @@ bash tests/check_no_sorry.sh
 - Verification: each step gated with `lake build` (97 jobs) and
   `check_no_sorry.sh`; `dngunit` and `dngdiff` (colorchart + 11/11 generated)
   re-run after model changes.
+
+### Pass 12 (2026-12-09): segment-disjointness chain for decodeImage_get
+
+- Strip layout: `stripSegment_plane/_y/_coords/_index`, `stripSegment_h_le`,
+  `stripSegment_overlap` (distinct strips cannot share a byte),
+  `strip_witness_eq`/`strip_hdisj` and `strip_hdisj_segs` (the hdisj shape
+  over a `buildStripSegments` list, via bounded membership
+  `buildStripSegments_mem_bounded`).
+- Tile layout: `tileSegment_x/_y/_plane/_coords/_index`,
+  `tileSegment_w_le/_h_le`, `tileSegment_overlap`, `tile_witness_eq`,
+  bounded tile membership `buildTileSegments_mem_bounded` and
+  `tile_hdisj_mem`/`tile_hdisj_segs`.
+- Dispatch: `pushSegmentChecked_empty` (JPEG-interchange singleton) and
+  `segs_hdisj` (the `buildSegmentsDispatch` branch analysis).
+- Retirement: `img_hdisj` - `decodeImage_get`'s `hdisj` follows from the
+  segment provenance, the dispatch result and the per-layout lemmas.
+- Verification: every step gated with `lake build` (97 jobs) and
+  `check_no_sorry.sh`.
