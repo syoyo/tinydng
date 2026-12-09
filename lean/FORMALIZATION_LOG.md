@@ -1225,3 +1225,16 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 93 (2026-12-09): LZW code sequence stabilizes
+
+- `Proofs/Lzw.lean`: `lzwCodes_stable_of_fuel` - once `bitpos + 9 * fuel`
+  exceeds the input bits, one more fuel unit changes nothing (each step
+  consumes at least nine bits); `lzwCodes_stable_of` - the general `f + k`
+  form; `lzwCodes_eq_stable` - the decoder's fuel gives the same sequence as
+  the stable fuel `input.size * 8 + 1`; and
+  `lzwDecode_chunk_tags_eq_take_stable` - the chunk tags are the take of
+  that stable sequence.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

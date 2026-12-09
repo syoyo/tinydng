@@ -1624,4 +1624,95 @@ theorem lzwDecode_chunks_sum {input : ByteArray} {outCap : Nat} {out : Array UIn
   have hlen := congrArg List.length hc1
   simpa [List.length_flatten, List.length_map, Array.length_toList, Function.comp_def] using hlen
 
+
+/-- Once the remaining fuel exceeds the remaining bits, the code sequence no
+longer changes. -/
+theorem lzwCodes_stable_of_fuel (input : ByteArray) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat), 9 ≤ codeSize →
+      input.size * 8 < bitpos + 9 * fuel →
+      lzwCodes input fuel bitpos nextCode codeSize prev =
+        lzwCodes input (fuel + 1) bitpos nextCode codeSize prev := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bitpos nextCode codeSize prev hcs hbig
+    rw [lzwCodes_succ input 0 bitpos nextCode codeSize prev]
+    have hnone : lzwReadCode input bitpos codeSize = none := by
+      cases h : lzwReadCode input bitpos codeSize with
+      | none => rfl
+      | some cp =>
+        rcases cp with ⟨code, pos'⟩
+        have := lzwReadCode_bound h (by omega)
+        omega
+    simp [lzwCodes, hnone]
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev hcs hbig
+    rw [lzwCodes_succ input f bitpos nextCode codeSize prev]
+    rw [lzwCodes_succ input (f + 1) bitpos nextCode codeSize prev]
+    cases hrc : lzwReadCode input bitpos codeSize with
+    | none => simp
+    | some cp =>
+      rcases cp with ⟨code, bitpos1⟩
+      have hpos := lzwReadCode_pos hrc
+      have hbig' : input.size * 8 < bitpos1 + 9 * f := by omega
+      have hcs' : 9 ≤ (if nextCode < 4096 && codeSize < 12 &&
+            nextCode + 1 == (1 <<< codeSize) - 1 then codeSize + 1 else codeSize) := by
+        split <;> omega
+      by_cases h257 : (code == 257) = true
+      · simp [h257]
+      · simp only [h257, Bool.false_eq_true, ↓reduceIte]
+        by_cases h256 : (code == 256) = true
+        · simp only [h256, ↓reduceIte]
+          rw [ih bitpos1 258 9 4096 (by omega) (by omega)]
+        · simp only [h256, Bool.false_eq_true, ↓reduceIte]
+          by_cases hprev : (prev == 4096) = true
+          · simp only [hprev, ↓reduceIte]
+            by_cases hc256 : code ≥ 256
+            · simp [hc256]
+            · simp only [hc256, ↓reduceIte]
+              rw [ih bitpos1 nextCode codeSize code hcs hbig']
+          · simp only [hprev, Bool.false_eq_true, ↓reduceIte]
+            by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+            · simp [hbad]
+            · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
+              rw [ih bitpos1 (if nextCode < 4096 then nextCode + 1 else nextCode)
+                (if nextCode < 4096 && codeSize < 12 && nextCode + 1 == (1 <<< codeSize) - 1
+                  then codeSize + 1 else codeSize) code hcs' hbig']
+
+theorem lzwCodes_stable_of (input : ByteArray) :
+    ∀ (k fuel bitpos nextCode codeSize prev : Nat), 9 ≤ codeSize →
+      input.size * 8 < bitpos + 9 * fuel →
+      lzwCodes input fuel bitpos nextCode codeSize prev =
+        lzwCodes input (fuel + k) bitpos nextCode codeSize prev := by
+  intro k
+  induction k with
+  | zero => intro fuel bitpos nextCode codeSize prev hcs hbig; simp
+  | succ k ih =>
+    intro fuel bitpos nextCode codeSize prev hcs hbig
+    rw [ih fuel bitpos nextCode codeSize prev hcs hbig]
+    exact lzwCodes_stable_of_fuel input (fuel + k) bitpos nextCode codeSize prev hcs
+      (by omega)
+
+/-- The decoder's fuel gives the same code sequence as the stable fuel
+`input.size * 8 + 1`. -/
+theorem lzwCodes_eq_stable (input : ByteArray) (outCap : Nat) :
+    lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096 =
+      lzwCodes input (input.size * 8 + 1) 0 258 9 4096 := by
+  rw [show input.size * 8 + outCap + 16 = (input.size * 8 + 1) + (outCap + 15)
+    from by omega]
+  exact (lzwCodes_stable_of input (outCap + 15) (input.size * 8 + 1) 0 258 9 4096
+    (by omega) (by omega)).symm
+
+/-- The chunk tags are the take of the stable code sequence. -/
+theorem lzwDecode_chunk_tags_eq_take_stable {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.map Prod.snd =
+        (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).take chunks.length := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := lzwDecode_chunk_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  rw [htake, lzwCodes_eq_stable]
+
 end Dng
