@@ -1439,3 +1439,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Validation sweep (2026-12-09, current tree after pass 113)
+
+- `lake clean && /usr/bin/time -v lake build`: exit 0 (97 jobs).
+- `check_no_sorry.sh`: ok. `dngunit`: all checks passed.
+- `dngdiff`: 1/1 colorchart and 11/11 generated corpus images matched.
+- `dngfuzz --seed 314 --per-file 50`: 550 mutants, 0 divergences.
+- ASan+UBSan over the generated corpus (11 files) + colorchart: clean (the
+  C sources are unchanged since the sanitizer binary was built).
