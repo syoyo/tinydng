@@ -1425,4 +1425,103 @@ theorem lzwDecode_chunk_tags_eq_take_add {input : ByteArray} {outCap : Nat} {out
   rw [← ht]
   exact (List.take_append_of_le_length hlen).symm
 
+
+theorem lzwBitAt_some_lt {input : ByteArray} {pos : Nat} {bit : Bool}
+    (h : lzwBitAt input pos = some bit) : pos < input.size * 8 := by
+  unfold lzwBitAt at h
+  split at h
+  · rename_i hlt
+    omega
+  · simp at h
+
+theorem lzwReadCode_go_bound (input : ByteArray) :
+    ∀ (fuel pos acc code pos'), lzwReadCode.go input fuel pos acc = some (code, pos') →
+      ∀ k < fuel, pos + k < input.size * 8 := by
+  intro fuel
+  induction fuel with
+  | zero => intro pos acc code pos' h k hk; omega
+  | succ f ih =>
+    intro pos acc code pos' h k hk
+    unfold lzwReadCode.go at h
+    cases hb : lzwBitAt input pos with
+    | none => simp [hb] at h
+    | some bit =>
+      simp only [hb] at h
+      have hlt := lzwBitAt_some_lt hb
+      cases k with
+      | zero => exact hlt
+      | succ k =>
+        have := ih (pos + 1) _ code pos' h k (by omega)
+        omega
+
+theorem lzwReadCode_bound {input : ByteArray} {bitpos codeSize code pos'}
+    (h : lzwReadCode input bitpos codeSize = some (code, pos')) (hcs : 0 < codeSize) :
+    bitpos + codeSize ≤ input.size * 8 := by
+  have := lzwReadCode_go_bound input codeSize bitpos 0 code pos' h (codeSize - 1) (by omega)
+  omega
+
+theorem lzwCodes_length_bound (input : ByteArray) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat), 9 ≤ codeSize → bitpos ≤ input.size * 8 →
+      bitpos + 9 * (lzwCodes input fuel bitpos nextCode codeSize prev).length ≤
+        input.size * 8 := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bitpos nextCode codeSize prev hcs hb
+    simpa [lzwCodes] using hb
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev hcs hb
+    rw [lzwCodes_succ input f bitpos nextCode codeSize prev]
+    cases hrc : lzwReadCode input bitpos codeSize with
+    | none => simpa using hb
+    | some cp =>
+      rcases cp with ⟨code, bitpos1⟩
+      have hbound := lzwReadCode_bound hrc (by omega)
+      have hpos := lzwReadCode_pos hrc
+      by_cases h257 : (code == 257) = true
+      · simpa [h257] using hb
+      · simp only [h257, Bool.false_eq_true, ↓reduceIte]
+        by_cases h256 : (code == 256) = true
+        · simp only [h256, ↓reduceIte]
+          have := ih bitpos1 258 9 4096 (by omega) (by omega)
+          omega
+        · simp only [h256, Bool.false_eq_true, ↓reduceIte]
+          by_cases hprev : (prev == 4096) = true
+          · simp only [hprev, ↓reduceIte]
+            by_cases hc256 : code ≥ 256
+            · simpa [hc256] using hb
+            · simp only [hc256, ↓reduceIte, List.length_cons]
+              have := ih bitpos1 nextCode codeSize code hcs (by omega)
+              omega
+          · simp only [hprev, Bool.false_eq_true, ↓reduceIte]
+            by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+            · simpa [hbad] using hb
+            · simp only [hbad, Bool.false_eq_true, ↓reduceIte, List.length_cons]
+              have hcs' : 9 ≤ (if nextCode < 4096 && codeSize < 12 &&
+                    nextCode + 1 == (1 <<< codeSize) - 1 then codeSize + 1 else codeSize) := by
+                split
+                · omega
+                · omega
+              have := ih bitpos1 (if nextCode < 4096 then nextCode + 1 else nextCode)
+                (if nextCode < 4096 && codeSize < 12 && nextCode + 1 == (1 <<< codeSize) - 1
+                  then codeSize + 1 else codeSize) code hcs' (by omega)
+              omega
+
+
+/-- A full decode emits at most `input.size * 8 / 9` chunks: every code
+consumes at least nine bits. -/
+theorem lzwDecode_chunks_length_bound {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.length ≤ input.size * 8 / 9 := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := lzwDecode_chunks_codes h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := List.IsPrefix.length_le hcp
+  rw [List.length_map] at hlen
+  have hb := lzwCodes_length_bound input (input.size * 8 + outCap + 16) 0 258 9 4096
+    (by omega) (by omega)
+  omega
+
 end Dng

@@ -1055,3 +1055,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 77 (2026-12-09): LZW code sequence is bounded by the input bits
+
+- `Proofs/Lzw.lean`: `lzwBitAt_some_lt` (a successful bit read is inside the
+  input), `lzwReadCode_go_bound`/`lzwReadCode_bound` (a successful code read
+  ends by `bitpos + codeSize ≤ input.size * 8`), `lzwCodes_length_bound`
+  (`bitpos + 9 * length ≤ input.size * 8`, since every step consumes at
+  least nine bits), and `lzwDecode_chunks_length_bound` (a full decode emits
+  at most `input.size * 8 / 9` chunks).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
