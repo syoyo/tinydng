@@ -799,5 +799,56 @@ theorem packbitsDecode_chunks_tags_pairwise {input : ByteArray} {outCap : Nat} {
   exact ⟨chunks, hc1, hc2,
     List.Pairwise.sublist (List.IsPrefix.sublist hcp) (packbitsTags_pairwise input _ _)⟩
 
+
+theorem packbitsTags_length_le (input : ByteArray) :
+    ∀ (fuel ip : Nat), (packbitsTags input fuel ip).length ≤ fuel := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip; simp [packbitsTags]
+  | succ f ih =>
+    intro ip
+    rw [packbitsTags]
+    by_cases hip : ip < input.size
+    · rw [if_pos hip]
+      dsimp only
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128]
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn]
+          simp only [List.length_cons]
+          have := ih (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1))
+          omega
+        · rw [if_neg hn]
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop]
+            have := ih (ip + 1)
+            omega
+          · rw [if_neg hnoop]
+            simp only [List.length_cons]
+            have := ih (ip + 2)
+            omega
+      · rw [if_neg h128]
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn]
+        simp only [List.length_cons]
+        have := ih (ip + 1 + ((((input.get! ip).toNat : Int) - 0).toNat + 1))
+        omega
+    · rw [if_neg hip]
+      simp
+
+/-- A full decode emits at most one packet per input byte (plus one). -/
+theorem packbitsDecode_chunks_length_le {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      chunks.length ≤ input.size + 1 := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecode_chunks_tags h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := List.IsPrefix.length_le hcp
+  rw [List.length_map] at hlen
+  have := packbitsTags_length_le input (input.size + 1) 0
+  omega
+
 end Dng
 
