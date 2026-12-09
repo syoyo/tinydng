@@ -767,4 +767,102 @@ theorem arithInputBits_range_eq_zero_or_ge_256_or (ps : List Nat) :
           · exact Or.inl h1
           · exact Or.inr (Or.inl h1)
 
+
+/-- Renormalisation either leaves the code alone or shifts it in one byte. -/
+theorem arithRenorm_code (st : ArithInput) :
+    (arithRenorm st).code = st.code ∨
+    (arithRenorm st).code = st.code * 256 +
+      (if st.pos < st.data.size then st.data[st.pos]!.toNat else 0) := by
+  unfold arithRenorm
+  split
+  · exact Or.inl rfl
+  · dsimp only
+    right
+    split <;> rfl
+
+/-- The code after a decision is the renormalised code of one of the two
+split pieces. -/
+theorem arithInputBit_code_cases (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) :
+    st'.code = (arithRenorm { st with range := st.range * p / 4096 }).code ∨
+    st'.code = (arithRenorm { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }).code := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact Or.inl rfl
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact Or.inr rfl
+
+/-- A decision leaves the code below `(code + 1) * 256`. -/
+theorem arithInputBit_code_lt (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) : st'.code < (st.code + 1) * 256 := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    have hp : p ≤ 4096 := by
+      simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or] at hguard
+      omega
+    by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hsplit : st.range * p / 4096 ≤ st.range := by
+        calc st.range * p / 4096 ≤ st.range * 4096 / 4096 :=
+              Nat.div_le_div_right (Nat.mul_le_mul_left _ hp)
+          _ = st.range := by simp
+      have hbo : (if st.pos < st.data.size then st.data[st.pos]!.toNat else 0) < 256 := by
+        split
+        · simpa using UInt8.toNat_lt st.data[st.pos]!
+        · omega
+      rcases arithRenorm_code { st with range := st.range * p / 4096 } with hc | hc <;> rw [hc] <;> dsimp only
+      · omega
+      · omega
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hbo : (if st.pos < st.data.size then st.data[st.pos]!.toNat else 0) < 256 := by
+        split
+        · simpa using UInt8.toNat_lt st.data[st.pos]!
+        · omega
+      rcases arithRenorm_code
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 } with hc | hc <;> rw [hc] <;> dsimp only
+      · omega
+      · omega
+
+/-- Decoding keeps the code below `(code + 1) * 256 ^ ps.length`. -/
+theorem arithInputBits_code_lt (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      st'.code < (st.code + 1) * 256 ^ ps.length := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    simp
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have h1 := arithInputBit_code_lt p st b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have h2 := ih st1 bs1 st2 hr
+        simp only [List.length_cons]
+        calc st2.code < (st1.code + 1) * 256 ^ ps.length := h2
+          _ ≤ ((st.code + 1) * 256) * 256 ^ ps.length :=
+              Nat.mul_le_mul_right _ (by omega)
+          _ = (st.code + 1) * 256 ^ (ps.length + 1) := by
+              rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
+
 end Dng

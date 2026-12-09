@@ -924,3 +924,17 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 65 (2026-12-09): code cases and code-growth bound
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_code` (renormalisation either
+  keeps the code or shifts it in one byte), `arithInputBit_code_cases` (the
+  code is the renormalised code of one of the two split pieces), and the
+  bound chain `arithInputBit_code_lt` (`code < (code + 1) * 256`) /
+  `arithInputBits_code_lt` (`code < (code + 1) * 256 ^ ps.length`).
+- Note: the literal "code unchanged in the split branch" form is false,
+  because renormalisation does update the code (`code * 256 + byte`) when it
+  fires; the exact statement is at the renormalised-piece level.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
