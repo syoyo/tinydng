@@ -1106,3 +1106,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 82 (2026-12-09): LZW get! interval form
+
+- `Proofs/Lzw.lean`: `lzwCodes_get!_lt_4096` - every get!-indexed entry of the
+  code sequence is below 4096 when `codeSize ≤ 12`, via the local
+  `get!_eq_getElem_of_lt` and `lzwCodes_lt_4096`.
+- `tests/Unit.lean`: dngunit pin `lzwCodes 12-bit` (`all (· < 4096)` on the
+  hand-built stream).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

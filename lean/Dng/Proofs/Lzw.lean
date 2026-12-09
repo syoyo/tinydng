@@ -1524,4 +1524,19 @@ theorem lzwDecode_chunks_length_bound {input : ByteArray} {outCap : Nat} {out : 
     (by omega) (by omega)
   omega
 
+
+private theorem get!_eq_getElem_of_lt {α : Type} [Inhabited α] {l : List α} {i : Nat}
+    (h : i < l.length) : l[i]! = l[i] := by
+  rw [LawfulGetElem.getElem!_def, List.getElem?_eq_getElem h]
+
+/-- Every entry of the code sequence is a valid 12-bit code. -/
+theorem lzwCodes_get!_lt_4096 (input : ByteArray) :
+    ∀ (fuel bitpos nextCode codeSize prev j : Nat), codeSize ≤ 12 →
+      j < (lzwCodes input fuel bitpos nextCode codeSize prev).length →
+      (lzwCodes input fuel bitpos nextCode codeSize prev)[j]! < 4096 := by
+  intro fuel bitpos nextCode codeSize prev j hcs hj
+  rw [get!_eq_getElem_of_lt hj]
+  exact lzwCodes_lt_4096 input fuel bitpos nextCode codeSize prev hcs _
+    (List.getElem_mem hj)
+
 end Dng
