@@ -1781,4 +1781,22 @@ theorem lzwDecode_chunk_tags_interval_stable {input : ByteArray} {outCap : Nat}
   exact ⟨lzwCodes_lt_4096 input _ 0 258 9 4096 (by omega) _ (List.getElem_mem hi'),
     List.getElem_mem hi'⟩
 
+
+/-- The stable code sequence is at most one code per nine input bits. -/
+theorem lzwCodes_stable_length_le (input : ByteArray) :
+    (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).length ≤ input.size * 8 / 9 := by
+  have h := lzwCodes_length_bound input (input.size * 8 + 1) 0 258 9 4096
+    (by omega) (by omega)
+  omega
+
+/-- A full LZW decode emits at most `input.size * 8 / 9` chunks. -/
+theorem lzwDecode_chunks_length_stable {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.length ≤ input.size * 8 / 9 := by
+  obtain ⟨chunks, hc1, hc2, hlen, _⟩ := lzwDecode_chunk_tags_interval_stable h
+  exact ⟨chunks, hc1, hc2, Nat.le_trans hlen (lzwCodes_stable_length_le input)⟩
+
 end Dng

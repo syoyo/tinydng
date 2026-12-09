@@ -1326,3 +1326,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 103 (2026-12-09): stable code-sequence length bound
+
+- `Proofs/Lzw.lean`: `lzwCodes_stable_length_le` - the stable code sequence
+  has at most `input.size * 8 / 9` entries, and
+  `lzwDecode_chunks_length_stable` - a full LZW decode emits at most that
+  many chunks (directly in terms of the stable sequence).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
