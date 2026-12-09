@@ -430,4 +430,25 @@ theorem arithBits_cons (p : Nat) (ps : List Nat) (st : ArithState) :
     simp only [arithBits, h]
     cases arithBits ps st1 <;> simp
 
+
+/-- Head decomposition: a successful decode exposes the first decision and
+the tail decode. -/
+theorem arithBits_head (p : Nat) (ps : List Nat) (st : ArithState) (bs : List Bool)
+    (st' : ArithState) (h : arithBits (p :: ps) st = some (bs, st')) :
+    ∃ b bs1 st1, bs = b :: bs1 ∧ arithBit p st = some (b, st1) ∧
+      arithBits ps st1 = some (bs1, st') := by
+  rw [arithBits_cons] at h
+  cases hb : arithBit p st with
+  | none => simp [hb] at h
+  | some x =>
+    rcases x with ⟨b, st1⟩
+    simp only [hb] at h
+    cases ht : arithBits ps st1 with
+    | none => simp [ht] at h
+    | some y =>
+      rcases y with ⟨bs1, st2⟩
+      simp only [ht, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨b, bs1, st1, rfl, rfl, ht⟩
+
 end Dng

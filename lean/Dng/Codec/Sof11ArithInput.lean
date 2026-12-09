@@ -996,4 +996,25 @@ theorem arithInputBits_cons (p : Nat) (ps : List Nat) (st : ArithInput) :
     simp only [arithInputBits, h]
     cases arithInputBits ps st1 <;> simp
 
+
+/-- Head decomposition: a successful decode exposes the first decision and
+the tail decode. -/
+theorem arithInputBits_head (p : Nat) (ps : List Nat) (st : ArithInput) (bs : List Bool)
+    (st' : ArithInput) (h : arithInputBits (p :: ps) st = some (bs, st')) :
+    ∃ b bs1 st1, bs = b :: bs1 ∧ arithInputBit p st = some (b, st1) ∧
+      arithInputBits ps st1 = some (bs1, st') := by
+  rw [arithInputBits_cons] at h
+  cases hb : arithInputBit p st with
+  | none => simp [hb] at h
+  | some x =>
+    rcases x with ⟨b, st1⟩
+    simp only [hb] at h
+    cases ht : arithInputBits ps st1 with
+    | none => simp [ht] at h
+    | some y =>
+      rcases y with ⟨bs1, st2⟩
+      simp only [ht, Option.map_some, Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨b, bs1, st1, rfl, rfl, ht⟩
+
 end Dng

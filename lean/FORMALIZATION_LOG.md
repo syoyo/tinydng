@@ -1297,3 +1297,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 100 (2026-12-09): head decomposition of the bit fold
+
+- `Codec/Sof11Arithmetic.lean`: `arithBits_head` - a successful decode
+  exposes the first decision `(b, st1)` and the tail decode.
+- `Codec/Sof11ArithInput.lean`: `arithInputBits_head` - the same for the
+  renormalising kernel.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
