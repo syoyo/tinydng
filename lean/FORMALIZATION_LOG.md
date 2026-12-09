@@ -1600,3 +1600,19 @@ Validation sweep after pass 14 (same day):
   packing + 0xFF stuffing, and the TIFF writer.
 - Verification: capped `lake build` green (105 jobs), `check_no_sorry.sh` ok,
   `dngunit` ok, `dngdiff` 33/33 matched.
+
+### Pass 122 (2026-12-10): M3 - executable encoder/writer + dngencdiff
+
+- `Dng/Encode/Ljpeg.lean`: `ljpegEncode` (SOF3, 16-bit mono, selector 1..7):
+  residuals are `ljpegResidual`, categories/bits `ssssCat`/`ssssBits`, codes
+  from the decoder's own `buildLjpegH` over a fixed prefix-free table (17
+  categories at length 5), MSB-first packing padded with 1s, 0xFF stuffing.
+- `Dng/Encode/Tiff.lean`: `tiffWriteMono16` - single-strip LE TIFF,
+  compression 1 or 7.
+- `dngencdiff` (new exe, `Diff/EncMain.lean`): 192 generated images (6 sizes,
+  uncompressed + LJPEG selectors 1..7, noise / extremes / small / ramp data)
+  written by the Lean writer; every file decodes back to the original samples
+  through both the C library and the Lean model.  Together with the ljpeg
+  corpus (C writer -> both readers) this closes the writer/reader square.
+- Verification: capped `lake build` green, `check_no_sorry.sh` ok, `dngunit`
+  ok, `dngdiff` 33/33, `dngencdiff` 192/192.

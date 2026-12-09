@@ -25,3 +25,8 @@ lean_exe dngunit where
 lean_exe dngfuzz where
   root := `Diff.FuzzMain
   moreLinkArgs := #["-L", "ffi-build", "-ltdng_ffi", "-ltinydng_v3", "-pthread"]
+
+@[default_target]
+lean_exe dngencdiff where
+  root := `Diff.EncMain
+  moreLinkArgs := #["-L", "ffi-build", "-ltdng_ffi", "-ltinydng_v3", "-pthread"]

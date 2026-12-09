@@ -30,6 +30,7 @@ cd lean
 bash tests/sanitize.sh                  # ASan/UBSan C corpus run
 bash tests/check_no_sorry.sh            # proof gate
 bash tests/capped.sh lake build         # build capped at 4 cores / 20 GB
+.lake/build/bin/dngencdiff              # Lean writer -> C and Lean readers
 ```
 
 `dngdiff` compares geometry, samples-per-pixel, bit width, segment count,

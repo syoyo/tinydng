@@ -349,8 +349,12 @@ is the standalone C oracle used by the sanitizer script.  See
 - Lossy JPEG, baseline/progressive JPEG and arithmetic-coded SOF11 are not
   modelled pixel-exactly; such inputs are rejected by the model (the C build
   here also compiles out baseline JPEG).
-- PSD/PSB, the DNG writer, streaming I/O and threading internals are out of
-  scope.
+- PSD/PSB, streaming I/O and threading internals are out of scope.  The
+  writer side is covered by an executable Lean encoder (`Dng/Encode/`:
+  single-strip 16-bit mono TIFF, uncompressed or SOF3 lossless JPEG) whose
+  output `dngencdiff` round-trips through both the C library and the Lean
+  model; `ljpeg_roundtrip` (`Proofs/LjpegEntropy.lean`) proves the decoder
+  scan reconstructs the image from a stream holding the encoder's codes.
 - Multi-component LJPEG is not decoded; the corpus uses a one-component
   SOF3 image.
 - The LJPEG proof characterizes each pixel step, the decoder's output size,
