@@ -325,38 +325,61 @@ theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8}
 
 /-- A dictionary update `pfx[nextCode] := prev` with `prev < nextCode` keeps
 well-formedness (entries above 255 point at smaller codes). -/
-theorem dict_set_ok {pfx : Array Nat}
-    (hwf : ∀ c, 256 ≤ c → c < 4096 → pfx[c]! < c)
-    {nextCode prev : Nat} (hprev : prev < nextCode) (hnext : nextCode < 4096)
+theorem dict_set_ok {pfx : Array Nat} {nextCode prev : Nat}
+    (hwf : ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c)
+    (hprev : prev < nextCode) (hnext : nextCode < 4096)
     (hsize : pfx.size = 4096) :
-    ∀ c, 256 ≤ c → c < 4096 → (pfx.set! nextCode prev)[c]! < c := by
+    ∀ c, 256 ≤ c → c < nextCode + 1 → (pfx.set! nextCode prev)[c]! < c := by
   intro c hc1 hc2
   by_cases h : c = nextCode
   · subst h
     rw [Array.getElem!_set!_self _ _ _ (by omega)]
     exact hprev
-  · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
-    exact hwf c hc1 hc2
+  · rw [Array.getElem!_set!_ne _ _ _ _ (Ne.symm h)]
+    have hle : c ≤ nextCode := Nat.lt_succ_iff.mp hc2
+    rcases Nat.lt_or_eq_of_le hle with hlt | heq
+    · exact hwf c hc1 hlt
+    · exact absurd heq h
 
+/-- Loop invariant of the LZW decoder's dictionary: 4096 entries, codes in
+range, and every entry above 255 points at a smaller code. -/
+def LzwInv (nextCode prev : Nat) (pfx : Array Nat) : Prop :=
+  pfx.size = 4096 ∧ 258 ≤ nextCode ∧ nextCode ≤ 4096 ∧
+    (prev = 4096 ∨ prev < nextCode) ∧
+    ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c
 
-/-- The dictionary chain content has at most one byte per unit of fuel. -/
-theorem lzwChain_length_le (pfx : Array Nat) (sfx : Array UInt8) :
-    ∀ (fuel c : Nat), (lzwChain pfx sfx fuel c).length ≤ fuel := by
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro c
-    simp [lzwChain]
-  | succ f ih =>
-    intro c
-    rw [lzwChain_succ]
-    split
-    · simp
-    · split
-      · simp only [List.length_append, List.length_singleton]
-        have := ih (pfx[c]!)
-        omega
-      · simp
+theorem lzwInv_init : LzwInv 258 4096 (Array.replicate 4096 0) := by
+  refine ⟨by simp, by omega, by omega, Or.inl rfl, fun c hc hlt => ?_⟩
+  have h1 : c < 4096 := by omega
+  simp [h1]
+  omega
+
+/-- A clear-code reset restores the initial dictionary state. -/
+theorem lzwInv_reset {nextCode prev : Nat} {pfx : Array Nat} (hinv : LzwInv nextCode prev pfx) :
+    LzwInv 258 4096 pfx := by
+  obtain ⟨hsz, hge, _, _, hwf⟩ := hinv
+  exact ⟨hsz, by omega, by omega, Or.inl rfl, fun c hc hlt => hwf c hc (by omega)⟩
+
+/-- Adding a dictionary entry keeps the invariant. -/
+theorem lzwInv_set {nextCode prev code : Nat} {pfx : Array Nat}
+    (hinv : LzwInv nextCode prev pfx) (hprev : prev < nextCode) (hnext : nextCode < 4096)
+    (hcode : code ≤ nextCode) :
+    LzwInv (nextCode + 1) code (pfx.set! nextCode prev) := by
+  obtain ⟨hsz, hge, hle, hpv, hwf⟩ := hinv
+  refine ⟨?_, by omega, by omega, Or.inr (by omega), ?_⟩
+  · rw [Array.size_set!]
+    exact hsz
+  · intro c hc hlt
+    exact dict_set_ok (pfx := pfx) hwf hprev hnext hsz c hc (by omega)
+
+/-- Advancing `prev` without a dictionary update. -/
+theorem lzwInv_prev {nextCode prev code : Nat} {pfx : Array Nat}
+    (hinv : LzwInv nextCode prev pfx) (hnext : nextCode = 4096) (hcode : code ≤ nextCode) :
+    LzwInv nextCode code pfx := by
+  obtain ⟨hsz, hge, hle, hpv, hwf⟩ := hinv
+  by_cases hc : code < nextCode
+  · exact ⟨hsz, hge, hle, Or.inr hc, hwf⟩
+  · exact ⟨hsz, hge, hle, Or.inl (by omega), hwf⟩
 
 
 end Dng
