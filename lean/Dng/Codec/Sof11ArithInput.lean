@@ -74,6 +74,14 @@ theorem arithRenorm_eq_self (st : ArithInput) (h : 256 ≤ st.range) :
   unfold arithRenorm
   rw [if_pos h]
 
+/-- Renormalisation never shrinks the range. -/
+theorem arithRenorm_range_mono (st : ArithInput) : st.range ≤ (arithRenorm st).range := by
+  unfold arithRenorm
+  split
+  · exact Nat.le_refl _
+  · simp only
+    omega
+
 /-- Renormalisation is idempotent once the range is positive. -/
 theorem arithRenorm_idem (st : ArithInput) (h : 0 < st.range) :
     arithRenorm (arithRenorm st) = arithRenorm st :=
@@ -492,5 +500,19 @@ theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInpu
       arithInputBits_code_lt_range ps st bs st1 hb hcode,
       arithInputBits_range_pos ps st bs st1 hb hrange hcode,
       arithInputBits_range_ge_256 ps st bs st1 hb hne hcode⟩
+
+/-- The byte-input SOF11 path never modifies the input bytes. -/
+theorem sof11DecodeBytesFromInput_data (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st')) :
+    st'.data = st.data := by
+  unfold sof11DecodeBytesFromInput at h
+  cases hb : arithInputBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨_, rfl⟩
+    exact arithInputBits_data ps st bs st1 hb
 
 end Dng

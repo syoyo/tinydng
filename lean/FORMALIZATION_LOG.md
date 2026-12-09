@@ -534,3 +534,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 30 (2026-12-09): renormalisation range monotonicity + end-to-end data preservation
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_range_mono` (renormalisation
+  never shrinks the range) and `sof11DecodeBytesFromInput_data` (the
+  returned state keeps the input bytes, via `arithInputBits_data`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
