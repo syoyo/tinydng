@@ -1192,3 +1192,18 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 90 (2026-12-09): PackBits reference expansion refines the declarative spec
+
+- `Proofs/PackBits.lean`: `packbitsRef_prefix_spec` - under `ip ≤ size` and
+  enough fuel, the reference expansion is a prefix of
+  `packbitsSpec (input.data.toList.drop ip)`, and
+  `packbitsDecode_prefix_spec` - a successful public decode is a prefix of
+  `packbitsSpec input.data.toList`. This connects the declarative spec
+  (previously unrelated to the executable reference) to the decoder.
+- Helper `drop_get!_cons`: the remaining byte list at a valid position is
+  the `get!` byte followed by the rest. The proof mirrors the spec's
+  branches, using `packbitsRef` fuel monotonicity and `literal_chunk_eq`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

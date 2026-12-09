@@ -1238,5 +1238,83 @@ theorem packbitsRef_prefix_add (input : ByteArray) :
     intro f ip
     exact (ih f ip).trans (packbitsRef_prefix_succ input (f + k) ip)
 
+
+private theorem drop_get!_cons (input : ByteArray) {ip : Nat} (h : ip < input.size) :
+    input.data.toList.drop ip =
+      input.get! ip :: input.data.toList.drop (ip + 1) := by
+  rw [List.drop_eq_getElem_cons (by simpa using h)]
+  congr 1
+  show input.data.toList[ip] = input.data[ip]!
+  rw [← Array.getElem!_toList, list_get!_eq_getElem (by simpa using h)]
+
+theorem packbitsRef_prefix_spec (input : ByteArray) :
+    ∀ (fuel ip : Nat), ip ≤ input.size → input.size ≤ fuel + ip →
+      packbitsRef input fuel ip <+: packbitsSpec (input.data.toList.drop ip) := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip hip hfuel
+    have hsz : ip = input.size := by omega
+    subst hsz
+    rw [packbitsRef]
+    have hd : input.data.toList.drop input.size = [] := by
+      rw [List.drop_eq_nil_iff]
+      simp
+    rw [hd]
+    simp [packbitsSpec]
+  | succ f ih =>
+    intro ip hip hfuel
+    have hs : input.size = input.data.size := rfl
+    rw [packbitsRef]
+    by_cases hlt : ip < input.size
+    · simp only [hlt, ↓reduceDIte]
+      rw [drop_get!_cons input hlt, packbitsSpec.eq_def]
+      dsimp only
+      by_cases hn : ((input.get! ip).toNat : Int) -
+          (if (input.get! ip).toNat ≥ 128 then 256 else 0) ≥ 0
+      · simp only [hn, ↓reduceIte]
+        by_cases hguard : ip + 1 + ((((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0)).toNat + 1) > input.size
+        · simp only [hguard, ↓reduceIte]
+          exact List.nil_prefix
+        · simp only [hguard, ↓reduceIte]
+          rw [literal_chunk_eq input ip _ (by
+            rw [Array.length_toList]
+            omega)]
+          rw [List.drop_drop]
+          exact append_prefix_append (ih (ip + 1 + ((((input.get! ip).toNat : Int) -
+            (if (input.get! ip).toNat ≥ 128 then 256 else 0)).toNat + 1))
+            (by omega) (by omega))
+      · simp only [hn, ↓reduceIte]
+        by_cases hnoop : ((input.get! ip).toNat == 128) = true
+        · rw [if_pos hnoop, if_pos hnoop]
+          exact ih (ip + 1) (by omega) (by omega)
+        · rw [if_neg hnoop, if_neg hnoop]
+          by_cases hguard : ip + 1 ≥ input.size
+          · simp only [hguard, ↓reduceIte]
+            exact List.nil_prefix
+          · simp only [hguard, ↓reduceIte]
+            have h2 : ip + 1 < input.size := by omega
+            rw [drop_get!_cons input h2]
+            dsimp only
+            exact append_prefix_append (ih (ip + 2) (by omega) (by omega))
+    · simp only [hlt, ↓reduceIte]
+      have hsz : ip = input.size := by omega
+      subst hsz
+      have hd : input.data.toList.drop input.size = [] := by
+        rw [List.drop_eq_nil_iff]
+        simp
+      rw [hd]
+      simp [packbitsSpec]
+
+/-- The public decoder's output is a prefix of the declarative expansion. -/
+theorem packbitsDecode_prefix_spec {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    out.toList <+: packbitsSpec input.data.toList := by
+  obtain ⟨l, hl, hpre⟩ := packbitsDecode_spec h
+  rw [hl]
+  exact hpre.trans (packbitsRef_prefix_spec input (input.size + 1) 0
+    (Nat.zero_le _) (by omega))
+
 end Dng
 
