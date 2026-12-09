@@ -840,4 +840,48 @@ theorem lzwChain_set_eq {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : N
         rw [ih (pfx[c]!) (by have := hwf c (by omega) hc; omega)]
       · rw [if_neg h4096, if_neg h4096]
 
+/-- The KwKwK chunk: after inserting `pfx[nextCode] := prev` and
+`sfx[nextCode] := fc`, expanding `nextCode` yields the expansion of `prev`
+with `fc` appended. -/
+theorem lzwExpand_kwkwk {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hnext : nextCode < 4096) (hprev : prev ≠ 4096)
+    (hszf : sfx.size = 4096)
+    {s : Array UInt8} (hexp : lzwExpand pfx sfx prev = some s)
+    {fc : UInt8} (hfc : lzwFirstChar pfx prev = some fc) :
+    lzwExpand (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode = some (s.push fc) := by
+  obtain ⟨hsz, hge, hle, hpv, hwf⟩ := hinv
+  have hpl : prev < nextCode := by
+    rcases hpv with hp | hp
+    · exact absurd hp hprev
+    · exact hp
+  have hwf' : ∀ c, 256 ≤ c → c < nextCode + 1 → (pfx.set! nextCode prev)[c]! < c :=
+    dict_set_ok hwf hpl hnext hsz
+  obtain ⟨s', hs'⟩ := lzwExpand_some hwf' (by omega) nextCode (by omega)
+  have hcont1 : s'.toList =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) 4096 nextCode :=
+    lzwExpand_content _ _ _ _ hs'
+  have hcont2 : s.toList = lzwChain pfx sfx 4096 prev := lzwExpand_content _ _ _ _ hexp
+  have hstable1 : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) 4096 nextCode =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) (nextCode + 1) nextCode :=
+    lzwChain_stable hwf' (by omega) nextCode 4096 (by omega) (by omega)
+  have hstep : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) (nextCode + 1) nextCode =
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode prev ++ [fc] := by
+    rw [lzwChain_succ, if_neg (by omega : ¬ nextCode < 256),
+      if_pos (by omega : nextCode < 4096),
+      Array.getElem!_set!_self _ _ _ (by omega),
+      Array.getElem!_set!_self _ _ _ (by omega)]
+  have hset : lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) nextCode prev =
+      lzwChain pfx sfx nextCode prev :=
+    lzwChain_set_eq (sfx := sfx) hwf nextCode prev hpl
+  have e1 : lzwChain pfx sfx nextCode prev = lzwChain pfx sfx (prev + 1) prev :=
+    lzwChain_stable hwf (by omega) prev nextCode (by omega) (by omega)
+  have e2 : lzwChain pfx sfx 4096 prev = lzwChain pfx sfx (prev + 1) prev :=
+    lzwChain_stable hwf (by omega) prev 4096 (by omega) (by omega)
+  have hs'list : s'.toList = (s.push fc).toList := by
+    rw [Array.toList_push, hcont1, hstable1, hstep, hset, e1, ← e2, ← hcont2]
+  have hs'' : s' = s.push fc := Array.toList_inj.mp hs'list
+  rw [hs''] at hs'
+  exact hs'
+
+
 end Dng
