@@ -1316,5 +1316,19 @@ theorem packbitsDecode_prefix_spec {input : ByteArray} {outCap : Nat} {out : Arr
   exact hpre.trans (packbitsRef_prefix_spec input (input.size + 1) 0
     (Nat.zero_le _) (by omega))
 
+
+/-- get! form of the chunk-level tag interval. -/
+theorem packbitsDecode_chunk_tags_get!_interval {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < chunks.length),
+        2 * i ≤ (chunks[i]!).2 ∧ (chunks[i]!).2 < input.size := by
+  obtain ⟨chunks, hc1, hc2, hstep⟩ := packbitsDecode_chunk_tags_interval h
+  refine ⟨chunks, hc1, hc2, fun i hi => ?_⟩
+  rw [list_get!_eq_getElem hi]
+  exact hstep i hi
+
 end Dng
 
