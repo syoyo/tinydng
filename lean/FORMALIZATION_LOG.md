@@ -1363,3 +1363,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 107 (2026-12-09): renormalisation range cases and a conservation pin
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_range_cases` - renormalisation
+  keeps the range or scales it by 256.
+- `tests/Unit.lean`: `arithBit range conservation` pins
+  `range + other piece = 4096` on both decision branches.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

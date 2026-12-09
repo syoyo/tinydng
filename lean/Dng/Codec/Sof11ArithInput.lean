@@ -1017,4 +1017,15 @@ theorem arithInputBits_head (p : Nat) (ps : List Nat) (st : ArithInput) (bs : Li
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨b, bs1, st1, rfl, rfl, ht⟩
 
+
+/-- Renormalisation either keeps the range or scales it by 256. -/
+theorem arithRenorm_range_cases (st : ArithInput) :
+    (arithRenorm st).range = st.range ∨ (arithRenorm st).range = st.range * 256 := by
+  unfold arithRenorm
+  split
+  · exact Or.inl rfl
+  · split
+    · exact Or.inr rfl
+    · exact Or.inr rfl
+
 end Dng

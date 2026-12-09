@@ -135,6 +135,9 @@ def main : IO UInt32 := do
   failures := failures + (← check "arithBit split branch"
     (ab1.map (fun x => (x.1, x.2.range, x.2.code)) == some (false, 2048, 100)))
   let ab2 := arithBit 2048 ({ range := 4096, code := 3000 } : ArithState)
+  failures := failures + (← check "arithBit range conservation"
+    (ab1.map (fun x => x.2.range + (if x.1 then 2048 else 4096 - 2048)) == some 4096 &&
+     ab2.map (fun x => x.2.range + (if x.1 then 2048 else 4096 - 2048)) == some 4096))
   failures := failures + (← check "arithBit remainder branch"
     (ab2.map (fun x => (x.1, x.2.range, x.2.code)) == some (true, 2048, 952)))
   -- Renormalisation restores the 256 floor.
