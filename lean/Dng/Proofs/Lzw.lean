@@ -339,4 +339,24 @@ theorem dict_set_ok {pfx : Array Nat}
     exact hwf c hc1 hc2
 
 
+/-- The dictionary chain content has at most one byte per unit of fuel. -/
+theorem lzwChain_length_le (pfx : Array Nat) (sfx : Array UInt8) :
+    ∀ (fuel c : Nat), (lzwChain pfx sfx fuel c).length ≤ fuel := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro c
+    simp [lzwChain]
+  | succ f ih =>
+    intro c
+    rw [lzwChain_succ]
+    split
+    · simp
+    · split
+      · simp only [List.length_append, List.length_singleton]
+        have := ih (pfx[c]!)
+        omega
+      · simp
+
+
 end Dng
