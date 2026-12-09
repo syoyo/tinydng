@@ -1465,3 +1465,22 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 116 (2026-12-10): capped build workflow + generic trace survival
+
+- `tests/capped.sh`: runs any command pinned to 4 cores (taskset +
+  `CPUQuota=400%`) inside a `MemoryMax=20G` user scope, with
+  `LEAN_NUM_THREADS=4`; falls back to `ulimit -v` when no user systemd.
+  Lake 4.33.1 has no `-j`, so this is the parallelism cap.
+- Baseline (capped, after `lake clean`): library build 1:43 wall, peak
+  per-process RSS 1.5 GB.
+- `Proofs/Trace.lean` (new leaf module): `trace_last_getElem!` and
+  `trace_get_survives` - frame-based survival over any loop trace, stated
+  once for an arbitrary observation `get`.  `ljpegLoop_trace_survives'`
+  re-derives the LJPEG word-survival lemma in one term from it; later
+  milestones (LJPEG spec, multi-component, encoder loops) instantiate it
+  instead of repeating the induction.
+- Corpus restored (gitignored): generated seeds via `gen_v3_corpus.c`, the
+  `tests_data` TIFFs, and colorchart.
+- Verification: capped `lake build` green (99 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 18 files / 18 images matched.

@@ -31,3 +31,4 @@ import Dng.Proofs.Validation
 import Dng.Proofs.Inflate
 import Dng.Proofs.BaselineJpeg
 import Dng.Proofs.ProgressiveJpeg
+import Dng.Proofs.Trace

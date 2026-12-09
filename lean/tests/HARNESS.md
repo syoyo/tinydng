@@ -25,6 +25,7 @@ cd lean
 .lake/build/bin/dngfuzz --seed 1 --per-file 25 --no-keep
 bash tests/sanitize.sh                  # ASan/UBSan C corpus run
 bash tests/check_no_sorry.sh            # proof gate
+bash tests/capped.sh lake build         # build capped at 4 cores / 20 GB
 ```
 
 `dngdiff` compares geometry, samples-per-pixel, bit width, segment count,
