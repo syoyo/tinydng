@@ -1061,6 +1061,21 @@ theorem lzwCodes_prefix_succ (input : ByteArray) :
             · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
               exact List.cons_prefix_cons.mpr ⟨rfl, ih bitpos1 _ _ _⟩
 
+/-- The mirrored code sequence extends to any larger fuel. -/
+theorem lzwCodes_prefix_add (input : ByteArray) :
+    ∀ (k f bitpos nextCode codeSize prev : Nat),
+      lzwCodes input f bitpos nextCode codeSize prev <+:
+        lzwCodes input (f + k) bitpos nextCode codeSize prev := by
+  intro k
+  induction k with
+  | zero =>
+    intro f bitpos nextCode codeSize prev
+    simp
+  | succ k ih =>
+    intro f bitpos nextCode codeSize prev
+    exact (ih f bitpos nextCode codeSize prev).trans
+      (lzwCodes_prefix_succ input (f + k) bitpos nextCode codeSize prev)
+
 /-- Cons-prefix from an equal head and a tail prefix. -/
 theorem prefix_cons_of_eq {a b : Nat} {l l' : List Nat} (h : a = b) (hl : l <+: l') :
     a :: l <+: b :: l' :=
