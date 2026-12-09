@@ -1506,3 +1506,24 @@ Validation sweep after pass 14 (same day):
 - File wall time 46.7 s -> 40.3 s; incremental capped `lake build` 45 s.
 - Verification: capped `lake build` green (99 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 18/18 matched.
+
+### Pass 118 (2026-12-10): M1 - LJPEG decode = entropy layer then reconstruction
+
+- `Proofs/LjpegSpec.lean` (new leaf module):
+  - `ljpegDiff`/`ljpegDiffs`: the entropy layer as structural recursion
+    (Huffman category + residual bits -> signed residual, one per sample).
+  - `ljpegUpd`/`ljpegRecon`: the reconstruction layer as a pure fold
+    (predictor + residual mod 2^16, sample store, LE16 word store).
+  - `ljpegStep_eq`: one executable step = one entropy step mapped through
+    one reconstruction step.
+  - `ljpegLoop_eq_spec`: for any index list and start state, the `forIn`
+    scan loop equals `ljpegDiffs` followed by `ljpegRecon` over the zipped
+    (index, residual) list.
+  - `ljpegDecodeSingle_eq_spec`: a successful single-component decode is
+    exactly that composition from zeroed buffers, with the entropy layer
+    ending inside the last payload byte.
+- This supersedes the per-step trace lemmas as the main LJPEG statement:
+  prediction and entropy decoding can now be reasoned about separately
+  (the encoder round-trip in M3 targets `ljpegDiffs` and `ljpegRecon`).
+- Verification: capped `lake build` green (101 jobs), `check_no_sorry.sh`
+  ok, `dngunit` all checks passed, `dngdiff` 18/18 matched.

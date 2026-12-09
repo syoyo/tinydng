@@ -359,6 +359,9 @@ is the standalone C oracle used by the sanitizer script.  See
   never overwritten later, and `ljpegLoop_final_output_huff` ties each final
   output word to its step's symbol (given the buffer-size invariant).  The
   differential harness checks the complete pixel buffer against the C
-  implementation.
+  implementation.  `Proofs/LjpegSpec.lean` states the single-component decoder as a whole:
+  `ljpegDecodeSingle_eq_spec` shows a successful decode equals the pure
+  reconstruction fold `ljpegRecon` over the residuals produced by the
+  entropy layer `ljpegDiffs`.
 - The proofs cover the Lean model's invariants, not a full refinement proof
   of the C implementation.
