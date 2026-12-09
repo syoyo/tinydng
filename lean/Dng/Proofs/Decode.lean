@@ -2054,4 +2054,28 @@ theorem tile_hdisj_mem {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {im
     k o1 o2)
 
 
+theorem strip_hdisj_segs {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : ImageInfo}
+    {h rows spp planar : Nat} {segs : Array Segment}
+    (hd : buildStripSegments doc ifdIndex st img h rows spp planar.toUInt16 = .ok segs)
+    (hrows : 0 < rows) (hstrips : 0 < ceilDivU64 h rows)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hsize : st.stripOffsets.size ≤ 2 ^ 32)
+    (hpi : ∀ s ∈ segs, s.index.toNat / ceilDivU64 h rows < 2 ^ 16)
+    (hyi : ∀ s ∈ segs, (s.index.toNat % ceilDivU64 h rows) * rows < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      ∀ s ∈ segs, s.index.toNat < ceilDivU64 h rows)
+    (hw : 0 < img.width.toNat)
+    (hps : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
+    {s1 s2 : Segment} (hs1 : s1 ∈ segs.toList) (hs2 : s2 ∈ segs.toList) (hne : s1 ≠ s2)
+    (i : Nat) :
+    Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+    ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) := by
+  intro h1 h2
+  exact strip_hdisj_mem hd hrows hstrips h32 hrows32 hsize hpi hyi hpl hw hps
+    (by simpa using hs1) (by simpa using hs2) hne i
+    (Classical.choice h1) (Classical.choice h2)
+
+
 end Dng
