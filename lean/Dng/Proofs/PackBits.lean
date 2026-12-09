@@ -715,5 +715,89 @@ theorem packbitsDecode_chunks_tags_lt {input : ByteArray} {outCap : Nat} {out : 
   exact ⟨chunks, hc1, hc2, fun p hp => by
     exact packbitsTags_lt input _ _ _ (List.IsPrefix.mem (List.mem_map.mpr ⟨p, hp, rfl⟩) hcp)⟩
 
+
+theorem packbitsTags_ge (input : ByteArray) :
+    ∀ (fuel ip t : Nat), t ∈ packbitsTags input fuel ip → ip ≤ t := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip t ht; simp [packbitsTags] at ht
+  | succ f ih =>
+    intro ip t ht
+    rw [packbitsTags] at ht
+    by_cases hip : ip < input.size
+    · rw [if_pos hip] at ht
+      dsimp only at ht
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128] at ht
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn] at ht
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact Nat.le_refl _
+          · have := ih _ _ ht; omega
+        · rw [if_neg hn] at ht
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop] at ht
+            have := ih _ _ ht; omega
+          · rw [if_neg hnoop] at ht
+            rcases List.mem_cons.mp ht with rfl | ht
+            · exact Nat.le_refl _
+            · have := ih _ _ ht; omega
+      · rw [if_neg h128] at ht
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn] at ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact Nat.le_refl _
+        · have := ih _ _ ht; omega
+    · rw [if_neg hip] at ht
+      simp at ht
+
+theorem packbitsTags_pairwise (input : ByteArray) :
+    ∀ (fuel ip : Nat), (packbitsTags input fuel ip).Pairwise (· < ·) := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip; simp [packbitsTags]
+  | succ f ih =>
+    intro ip
+    rw [packbitsTags]
+    by_cases hip : ip < input.size
+    · rw [if_pos hip]
+      dsimp only
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128]
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn]
+          rw [List.pairwise_cons]
+          refine ⟨fun t ht => ?_, ih _⟩
+          have := packbitsTags_ge input f (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1)) t ht
+          omega
+        · rw [if_neg hn]
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop]
+            exact ih _
+          · rw [if_neg hnoop]
+            rw [List.pairwise_cons]
+            exact ⟨fun t ht => by have := packbitsTags_ge input f (ip + 2) t ht; omega, ih _⟩
+      · rw [if_neg h128]
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn]
+        rw [List.pairwise_cons]
+        exact ⟨fun t ht => by
+          have := packbitsTags_ge input f (ip + 1 + (((input.get! ip).toNat : Int).toNat + 1)) t ht
+          omega, ih _⟩
+    · rw [if_neg hip]
+      simp
+
+
+/-- The packet tags of a full decode are strictly increasing. -/
+theorem packbitsDecode_chunks_tags_pairwise {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      (chunks.map Prod.snd).Pairwise (· < ·) := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecode_chunks_tags h
+  exact ⟨chunks, hc1, hc2,
+    List.Pairwise.sublist (List.IsPrefix.sublist hcp) (packbitsTags_pairwise input _ _)⟩
+
 end Dng
 

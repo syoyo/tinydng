@@ -786,3 +786,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 52 (2026-12-09): PackBits tag chain is strictly increasing
+
+- `Proofs/PackBits.lean`: `packbitsTags_ge` (every listed tag is at least
+  the starting cursor), `packbitsTags_pairwise` (the tag list is strictly
+  increasing: the head is below the next packet start and the tail is the
+  induction hypothesis), and `packbitsDecode_chunks_tags_pairwise` (the
+  chunk tags of a full decode are strictly increasing, from the prefix
+  relation).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
