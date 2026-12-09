@@ -947,3 +947,12 @@ Validation sweep after pass 14 (same day):
 - `dngdiff`: 1/1 colorchart and 11/11 generated corpus images matched.
 - `dngfuzz --seed 2024 --per-file 50`: 550 mutants, 0 divergences.
 - ASan+UBSan over the generated corpus (11 files) + colorchart: clean.
+
+### Pass 66 (2026-12-09): the arithmetic code never increases
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_code_cases` (the code is unchanged
+  or reduced by the split) and `arithBits_code_le` (a decode never increases
+  the code), the plain-kernel counterpart of the byte-input code bound.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -294,6 +294,45 @@ theorem arithBit_range_cases (p : Nat) (st : ArithState) (b : Bool) (st' : Arith
     · cases h
       exact Or.inr rfl
 
+/-- The code after a decision is either unchanged or reduced by the split. -/
+theorem arithBit_code_cases (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) :
+    st'.code = st.code ∨ st'.code = st.code - st.range * p / 4096 := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · split at h
+    · cases h
+      exact Or.inl rfl
+    · cases h
+      exact Or.inr rfl
+
+/-- Decoding never increases the code. -/
+theorem arithBits_code_le (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') → st'.code ≤ st.code := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact Nat.le_refl _
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have h1 : st1.code ≤ st.code := by
+        rcases arithBit_code_cases p st b st1 hb with hc | hc <;> rw [hc] <;> omega
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact Nat.le_trans (ih st1 bs1 st2 hr) h1
+
 /-- Decoding a nonempty probability list strictly decreases the range when
 every probability is strictly between 0 and 4096 and the range is at least
 4096. -/
