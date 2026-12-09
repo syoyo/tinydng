@@ -850,5 +850,20 @@ theorem packbitsDecode_chunks_length_le {input : ByteArray} {outCap : Nat} {out 
   have := packbitsTags_length_le input (input.size + 1) 0
   omega
 
+
+/-- The chunk tags are exactly the first `chunks.length` entries of the
+cursor sequence. -/
+theorem packbitsDecode_chunks_tags_eq_take {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      chunks.map Prod.snd =
+        (packbitsTags input (input.size + 1) 0).take chunks.length := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecode_chunks_tags h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  rcases hcp with ⟨t, ht⟩
+  rw [← ht, ← List.length_map (f := Prod.snd), List.take_left]
+
 end Dng
 

@@ -808,3 +808,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 54 (2026-12-09): PackBits tag list is a take of the cursor sequence
+
+- `Proofs/PackBits.lean`: `packbitsDecode_chunks_tags_eq_take` - the chunk
+  tag list is exactly `(packbitsTags input (input.size + 1) 0).take
+  chunks.length`, from the prefix relation and `List.take_left`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
