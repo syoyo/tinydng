@@ -1498,4 +1498,58 @@ theorem stripSegment_eq_of_overlap {st : ParsedIFD} {img : ImageInfo} {h rows st
   rw [stripSegment_overlap hrows hstrips h32 hrows32 hpi hpj hyi hyj hdyi hdyj hcell hplane]
 
 
+/-- Two destination witnesses on strip segments, one byte each, force the
+same strip segment (given the layout cast bounds and the plane relation). -/
+theorem strip_witness_eq (st : ParsedIFD) (img : ImageInfo) (h rows strips i j : Nat)
+    (hrows : 0 < rows) (hstrips : 0 < strips)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hpi : i / strips < 2 ^ 16) (hpj : j / strips < 2 ^ 16)
+    (hyi : (i % strips) * rows < 2 ^ 32) (hyj : (j % strips) * rows < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      (i < strips ∧ j < strips))
+    (hw : 0 < img.width.toNat)
+    (hps1 : (stripSegment st img h rows strips i).plane.toNat < img.samplesPerPixel.toNat)
+    (hps2 : (stripSegment st img h rows strips j).plane.toNat < img.samplesPerPixel.toNat)
+    (k : Nat)
+    (o1 : SegOwns (stripSegment st img h rows strips i)
+      (planeSelF img (stripSegment st img h rows strips i)) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k)
+    (o2 : SegOwns (stripSegment st img h rows strips j)
+      (planeSelF img (stripSegment st img h rows strips j)) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k) :
+    stripSegment st img h rows strips i = stripSegment st img h rows strips j := by
+  have hdst : dstSample (stripSegment st img h rows strips i)
+        (planeSelF img (stripSegment st img h rows strips i)) img.width.toNat
+        img.samplesPerPixel.toNat o1.dy o1.dx o1.c =
+      dstSample (stripSegment st img h rows strips j)
+        (planeSelF img (stripSegment st img h rows strips j)) img.width.toNat
+        img.samplesPerPixel.toNat o2.dy o2.dx o2.c := by
+    have hob : 0 < outBytesFor img.bitsPerSample.toNat := by
+      unfold outBytesFor
+      by_cases h1 : img.bitsPerSample.toNat ≤ 8
+      · rw [if_pos h1]; omega
+      · rw [if_neg h1]
+        by_cases h2 : img.bitsPerSample.toNat ≤ 16
+        · rw [if_pos h2]; omega
+        · rw [if_neg h2]; omega
+    have h1 := o1.hidx.symm
+    have h2 := o2.hidx.symm
+    have hq := congrArg (fun n => n / outBytesFor img.bitsPerSample.toNat) (h1.trans h2.symm)
+    rwa [mul_add_div' _ _ _ hob, Nat.div_eq_of_lt o1.hb, Nat.add_zero,
+      mul_add_div' _ _ _ hob, Nat.div_eq_of_lt o2.hb, Nat.add_zero] at hq
+  obtain ⟨hsel, hx, hy⟩ := dstSample_same_cell (w := img.width.toNat)
+    (spp := img.samplesPerPixel.toNat) hw
+    (planeSelF_lt img (stripSegment st img h rows strips i) hps1 o1.c o1.hc)
+    (planeSelF_lt img (stripSegment st img h rows strips j) hps2 o2.c o2.hc) o1.hx o2.hx hdst
+  have hplane : (stripSegment st img h rows strips i).plane.toNat =
+      (stripSegment st img h rows strips j).plane.toNat := by
+    rcases hpl with hpl | ⟨hi, hj⟩
+    · rw [planeSelF_planar hpl, planeSelF_planar hpl] at hsel
+      exact hsel
+    · rw [stripSegment_plane st img h rows strips i hstrips hpi,
+        stripSegment_plane st img h rows strips j hstrips hpj,
+        Nat.div_eq_of_lt hi, Nat.div_eq_of_lt hj]
+  exact stripSegment_eq_of_overlap hrows hstrips h32 hrows32 hpi hpj hyi hyj o1.hdy o2.hdy hy hplane
+
+
 end Dng
