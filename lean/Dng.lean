@@ -33,3 +33,5 @@ import Dng.Proofs.BaselineJpeg
 import Dng.Proofs.ProgressiveJpeg
 import Dng.Proofs.Trace
 import Dng.Proofs.LjpegSpec
+import Dng.Proofs.LjpegRoundTrip
+import Dng.Proofs.LjpegEntropy

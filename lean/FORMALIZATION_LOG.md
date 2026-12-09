@@ -1571,3 +1571,32 @@ Validation sweep after pass 14 (same day):
   ok, `dngdiff` 33 files / 33 images matched, `dngfuzz` 5600 mutants over
   six seeds / 0 divergences, `sanitize.sh` clean (33 files), C `ctest` 7/8
   (v3_streamwrite needs the absent pixel3.dng; unrelated).
+
+### Pass 121 (2026-12-10): M3 - LJPEG encode/decode round trip
+
+- `Proofs/LjpegRoundTrip.lean`:
+  - `ljpegResidual`: the encoder residual `orig[i] - Px(orig, i)` reduced
+    into `[-32768, 32767]` (T.81: differences are taken modulo 2^16);
+    `ljpegResidual_range`.
+  - `ljpegPredictor_local`: for `w > 0` the predictor at `idx` only reads
+    samples below `idx` (the property both the encoder and the decoder rely on).
+  - `ljpegRecon_roundtrip`: reconstructing from the encoder's residuals,
+    from any sample buffer of the right size, reproduces every 16-bit sample.
+  - `ssssCat`/`ssssBits` (T.81 H.1.2.2 category coding) and
+    `extendSign_ssss`: the decoder's `extendSign` inverts it, the category
+    is at most 16 and the bits fit.
+- `Proofs/LjpegEntropy.lean`:
+  - `bitAt`/`bitsVal`/`BitsIn`: MSB-first stream contents.
+  - `jReadBits_eq`: the bit reader returns the stream value.
+  - `jHuff_go_eq`/`jHuff_eq` (via `CodeAt`): the Huffman search returns the
+    symbol of the first (shortest) matching code - the prefix-free condition
+    is a hypothesis on the stream position, not on the table construction.
+  - `ljpegDiff_of_residual`/`ljpegDiffs_of_stream` (via `ResidualAt`,
+    `StreamHolds`): the entropy layer decodes exactly the encoded residuals.
+  - `ljpeg_roundtrip`: if the stream holds the encoder's codes for the
+    residuals of `orig`, the decoder's own scan loop (`forIn … ljpegStep`)
+    reconstructs `orig` and stops at the end of the encoded data.
+- Remaining M3 gaps: canonical-table prefix-freeness (`buildLjpegH`), bit
+  packing + 0xFF stuffing, and the TIFF writer.
+- Verification: capped `lake build` green (105 jobs), `check_no_sorry.sh` ok,
+  `dngunit` ok, `dngdiff` 33/33 matched.
