@@ -1709,4 +1709,52 @@ theorem buildStripSegments_mem_bounded {doc : Document} {ifdIndex : UInt32} {st 
   · exact absurd hmem (by simp)
 
 
+/-- Distinct segments of a strip-built list cannot share a destination byte. -/
+theorem strip_hdisj_mem {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : ImageInfo}
+    {h rows spp planar : Nat} {segs : Array Segment}
+    (hd : buildStripSegments doc ifdIndex st img h rows spp planar.toUInt16 = .ok segs)
+    (hrows : 0 < rows) (hstrips : 0 < ceilDivU64 h rows)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hsize : st.stripOffsets.size ≤ 2 ^ 32)
+    (hpi : ∀ s ∈ segs, s.index.toNat / ceilDivU64 h rows < 2 ^ 16)
+    (hyi : ∀ s ∈ segs, (s.index.toNat % ceilDivU64 h rows) * rows < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      ∀ s ∈ segs, s.index.toNat < ceilDivU64 h rows)
+    (hw : 0 < img.width.toNat)
+    (hps : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
+    {s1 s2 : Segment} (hs1 : s1 ∈ segs) (hs2 : s2 ∈ segs) (hne : s1 ≠ s2) (k : Nat)
+    (o1 : SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k)
+    (o2 : SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k) :
+    False := by
+  obtain ⟨i1, hi1, rfl⟩ := buildStripSegments_mem_bounded hd hs1
+  obtain ⟨i2, hi2, rfl⟩ := buildStripSegments_mem_bounded hd hs2
+  have hb1 : i1 < 2 ^ 32 := by omega
+  have hb2 : i2 < 2 ^ 32 := by omega
+  have hp1 : i1 / ceilDivU64 h rows < 2 ^ 16 := by
+    have := hpi _ hs1
+    rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i1 hb1] at this
+  have hp2 : i2 / ceilDivU64 h rows < 2 ^ 16 := by
+    have := hpi _ hs2
+    rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i2 hb2] at this
+  have hy1 : (i1 % ceilDivU64 h rows) * rows < 2 ^ 32 := by
+    have := hyi _ hs1
+    rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i1 hb1] at this
+  have hy2 : (i2 % ceilDivU64 h rows) * rows < 2 ^ 32 := by
+    have := hyi _ hs2
+    rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i2 hb2] at this
+  have hpl' : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      (i1 < ceilDivU64 h rows ∧ i2 < ceilDivU64 h rows) := by
+    rcases hpl with hp | hp
+    · exact Or.inl hp
+    · refine Or.inr ⟨?_, ?_⟩
+      · have := hp _ hs1
+        rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i1 hb1] at this
+      · have := hp _ hs2
+        rwa [stripSegment_index st img h rows (ceilDivU64 h rows) i2 hb2] at this
+  exact strip_hdisj hrows hstrips h32 hrows32 hp1 hp2 hy1 hy2 hpl' hw (hps _) (hps _)
+    o1 o2 hne
+
+
 end Dng
