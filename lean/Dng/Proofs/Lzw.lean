@@ -296,10 +296,10 @@ theorem lzwExpand_content (pfx : Array Nat) (sfx : Array UInt8) (code : Nat)
 
 /-- A well-formed dictionary (entries point at smaller codes) makes any code
 below 4096 expand successfully. -/
-theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8}
-    (hwf : ∀ c, 256 ≤ c → c < 4096 → pfx[c]! < c) :
-    ∀ c < 4096, ∃ s, lzwExpand pfx sfx c = some s := by
-  have hgen : ∀ fuel c acc, c < 4096 → c + 1 ≤ fuel →
+theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8} {nextCode : Nat}
+    (hwf : ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c) (hle : nextCode ≤ 4096) :
+    ∀ c < nextCode, ∃ s, lzwExpand pfx sfx c = some s := by
+  have hgen : ∀ fuel c acc, c < nextCode → c + 1 ≤ fuel →
       ∃ s, lzwExpand.go pfx sfx fuel c acc = some s := by
     intro fuel
     induction fuel with
@@ -315,13 +315,11 @@ theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8}
         · rw [if_pos h2]
           have hlt := hwf c (by omega) hc
           exact ih _ _ (by omega) (by omega)
-        · rw [if_neg h2]
-          exfalso
+        · exfalso
           omega
   intro c hc
   unfold lzwExpand
   exact hgen 4096 c #[] hc (by omega)
-
 
 /-- A dictionary update `pfx[nextCode] := prev` with `prev < nextCode` keeps
 well-formedness (entries above 255 point at smaller codes). -/
@@ -380,6 +378,22 @@ theorem lzwInv_prev {nextCode prev code : Nat} {pfx : Array Nat}
   by_cases hc : code < nextCode
   · exact ⟨hsz, hge, hle, Or.inr hc, hwf⟩
   · exact ⟨hsz, hge, hle, Or.inl (by omega), hwf⟩
+
+
+/-- Under the loop invariant the decoder's expansion always succeeds: the code
+being expanded is below the dictionary's valid range. -/
+theorem lzw_expand_some {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev code : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hprev : prev ≠ 4096) (hcode : code ≤ nextCode) :
+    ∃ s, lzwExpand pfx sfx (if code == nextCode then prev else code) = some s := by
+  obtain ⟨hsz, hge, hle, hpv, hwf⟩ := hinv
+  by_cases h : code == nextCode
+  · rw [if_pos h]
+    rcases hpv with hp | hp
+    · exact absurd hp hprev
+    · exact lzwExpand_some hwf hle prev (by omega)
+  · rw [if_neg h]
+    rw [beq_iff_eq] at h
+    exact lzwExpand_some hwf hle code (by omega)
 
 
 end Dng
