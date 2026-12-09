@@ -451,4 +451,58 @@ theorem sof11ScanBytes_pair_toNat (w : Nat) (diffs : Array Int) {i : Nat}
   rw [hlo', hhi', uint8_ofNat_and_255_toNat, uint8_ofNat_and_255_toNat]
   exact sample_low_high _ (sof11Scan_getElem_lt_65536 w diffs hi')
 
+
+/-- The byte encoding is injective on 16-bit samples: equal byte output
+means the scans agree. -/
+theorem sof11ScanBytes_inj (w : Nat) {d1 d2 : Array Int}
+    (h1 : ∀ v ∈ (sof11Scan w d1).toList, v < 65536)
+    (h2 : ∀ v ∈ (sof11Scan w d2).toList, v < 65536)
+    (h : sof11ScanBytes w d1 = sof11ScanBytes w d2) :
+    sof11Scan w d1 = sof11Scan w d2 := by
+  have hsize : (sof11Scan w d1).size = (sof11Scan w d2).size := by
+    rw [sof11Scan_size, sof11Scan_size]
+    have hsz := congrArg Array.size h
+    rw [sof11ScanBytes_size, sof11ScanBytes_size] at hsz
+    omega
+  apply Array.toList_inj.mp
+  apply List.ext_getElem
+  · simpa using hsize
+  · intro i hi1 hi2
+    have hbytes : (sof11ScanBytes w d1).toList = (sof11ScanBytes w d2).toList := by rw [h]
+    have bl := flatMap_pair_getElem? (sof11Scan w d1).toList
+      (fun v => UInt8.ofNat (v &&& 255)) (fun v => UInt8.ofNat ((v >>> 8) &&& 255)) i
+    have br := flatMap_pair_getElem? (sof11Scan w d2).toList
+      (fun v => UInt8.ofNat (v &&& 255)) (fun v => UInt8.ofNat ((v >>> 8) &&& 255)) i
+    have hlow := congrArg (fun l => l[2 * i]?) hbytes
+    rw [show (sof11ScanBytes w d1).toList = (sof11Scan w d1).toList.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) from
+      sof11ScanBytes_toList w d1] at hlow
+    rw [show (sof11ScanBytes w d2).toList = (sof11Scan w d2).toList.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) from
+      sof11ScanBytes_toList w d2] at hlow
+    rw [bl.1, br.1, List.getElem?_eq_getElem hi1, List.getElem?_eq_getElem hi2] at hlow
+    have hhigh := congrArg (fun l => l[2 * i + 1]?) hbytes
+    rw [show (sof11ScanBytes w d1).toList = (sof11Scan w d1).toList.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) from
+      sof11ScanBytes_toList w d1] at hhigh
+    rw [show (sof11ScanBytes w d2).toList = (sof11Scan w d2).toList.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) from
+      sof11ScanBytes_toList w d2] at hhigh
+    rw [bl.2, br.2, List.getElem?_eq_getElem hi1, List.getElem?_eq_getElem hi2] at hhigh
+    have hlow' : (sof11Scan w d1).toList[i] &&& 255 = (sof11Scan w d2).toList[i] &&& 255 := by
+      have := congrArg UInt8.toNat (Option.some.inj hlow)
+      rw [uint8_ofNat_and_255_toNat, uint8_ofNat_and_255_toNat] at this
+      exact this
+    have hhigh' : ((sof11Scan w d1).toList[i] >>> 8) &&& 255 =
+        ((sof11Scan w d2).toList[i] >>> 8) &&& 255 := by
+      have := congrArg UInt8.toNat (Option.some.inj hhigh)
+      rw [uint8_ofNat_and_255_toNat, uint8_ofNat_and_255_toNat] at this
+      exact this
+    have hs := sample_low_high (sof11Scan w d1).toList[i] (h1 _ (List.getElem_mem hi1))
+    have ht := sample_low_high (sof11Scan w d2).toList[i] (h2 _ (List.getElem_mem hi2))
+    calc (sof11Scan w d1).toList[i]
+        = ((sof11Scan w d1).toList[i] &&& 255) + (((sof11Scan w d1).toList[i] >>> 8) &&& 255) * 256 := hs.symm
+      _ = ((sof11Scan w d2).toList[i] &&& 255) + (((sof11Scan w d2).toList[i] >>> 8) &&& 255) * 256 := by rw [hlow', hhigh']
+      _ = (sof11Scan w d2).toList[i] := ht
+
 end Dng

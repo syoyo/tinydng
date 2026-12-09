@@ -762,3 +762,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 50 (2026-12-09): SOF11 byte provenance and injectivity
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_mem` - every byte
+  of the public decoder's output is the low or high byte of some scanned
+  sample of the decoded bit stream.
+- `Codec/Sof11.lean`: `sof11ScanBytes_inj` - the byte encoding is injective
+  on 16-bit scans (equal byte output implies equal scans), by reconstructing
+  each sample from its byte pair.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

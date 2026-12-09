@@ -618,4 +618,19 @@ theorem sof11DecodeBytesFromInput_pair_toNat (w : Nat) (ps : List Nat) (st : Ari
     exact sof11ScanBytes_pair_toNat w (bitsToDiffs bs)
       (by rw [sof11Scan_size, bitsToDiffs_size]; exact hi)
 
+
+/-- Byte provenance of the end-to-end SOF11 path: every output byte is the
+low or high byte of some scanned sample of the decoded bit stream. -/
+theorem sof11DecodeBytesFromInput_mem (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st'))
+    {b : UInt8} (hb : b ∈ out.toList) :
+    ∃ (bs : List Bool) (st1 : ArithInput) (v : Nat),
+      arithInputBits ps st = some (bs, st1) ∧
+      v ∈ (sof11Scan w (bitsToDiffs bs)).toList ∧
+      (b = UInt8.ofNat (v &&& 255) ∨ b = UInt8.ofNat ((v >>> 8) &&& 255)) := by
+  obtain ⟨bs, st1, hb1, _, rfl, _⟩ := sof11DecodeBytesFromInput_pair_toNat w ps st h
+  obtain ⟨v, hv, hbv⟩ := sof11ScanBytes_mem w (bitsToDiffs bs) hb
+  exact ⟨bs, st1, v, hb1, hv, hbv⟩
+
 end Dng
