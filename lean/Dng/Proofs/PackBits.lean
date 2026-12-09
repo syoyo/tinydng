@@ -163,5 +163,90 @@ theorem packbitsDecodeGo_prefix (input : ByteArray) (outCap : Nat) :
       exact ⟨[], by simp⟩
 
 
+/-- The PackBits decoder emits only bytes already in its buffer or bytes of
+the input. -/
+theorem packbitsDecodeGo_mem (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel ip : Nat) (out out' : Array UInt8),
+      packbitsDecodeGo input outCap fuel ip out = some out' →
+      ∀ v ∈ out'.toList, v ∈ out.toList ∨ ∃ j, j < input.size ∧ input.get! j = v := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip out out' h
+    simp [packbitsDecodeGo] at h
+    subst h
+    exact fun v hv => Or.inl hv
+  | succ f ih =>
+    intro ip out out' h
+    unfold packbitsDecodeGo at h
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceDIte] at h
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte] at h
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            have hg : ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1) ≤
+                input.size := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+              omega
+            intro v hv
+            rcases ih _ _ out' h v hv with hv' | hv'
+            · rw [foldl_push_get_content] at hv'
+              rw [List.mem_append] at hv'
+              rcases hv' with hv' | hv'
+              · exact Or.inl hv'
+              · rw [List.mem_map] at hv'
+                obtain ⟨kk, hk, rfl⟩ := hv'
+                exact Or.inr ⟨ip + 1 + kk, by rw [List.mem_range] at hk; omega, rfl⟩
+            · exact Or.inr hv'
+        · simp only [hn, ↓reduceIte] at h
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte] at h
+            exact ih _ out out' h
+          · simp only [hnoop, Bool.false_eq_true, ↓reduceIte] at h
+            split at h
+            · contradiction
+            · rename_i hguard
+              have hg : ip + 1 < input.size := by
+                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+                omega
+              intro v hv
+              rcases ih _ _ out' h v hv with hv' | hv'
+              · rw [foldl_push_const_content] at hv'
+                rw [List.mem_append] at hv'
+                rcases hv' with hv' | hv'
+                · exact Or.inl hv'
+                · rw [List.mem_map] at hv'
+                  obtain ⟨kk, hk, rfl⟩ := hv'
+                  exact Or.inr ⟨ip + 1, hg, rfl⟩
+              · exact Or.inr hv'
+      · simp only [h128, ↓reduceIte, Int.sub_zero] at h
+        by_cases hn : ((input.get! ip).toNat : Int) ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            have hg : ip + 1 + (((input.get! ip).toNat : Int).toNat + 1) ≤ input.size := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+              omega
+            intro v hv
+            rcases ih _ _ out' h v hv with hv' | hv'
+            · rw [foldl_push_get_content] at hv'
+              rw [List.mem_append] at hv'
+              rcases hv' with hv' | hv'
+              · exact Or.inl hv'
+              · rw [List.mem_map] at hv'
+                obtain ⟨kk, hk, rfl⟩ := hv'
+                exact Or.inr ⟨ip + 1 + kk, by rw [List.mem_range] at hk; omega, rfl⟩
+            · exact Or.inr hv'
+        · exact absurd (Int.natCast_nonneg _) hn
+    · simp only [hip, ↓reduceDIte, Option.some.injEq] at h
+      subst h
+      exact fun v hv => Or.inl hv
+
+
 end Dng
 
