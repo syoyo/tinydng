@@ -1,5 +1,6 @@
 import Dng.Decode
 import Dng.Geometry
+import Dng.Proofs.Segments
 import Dng.Proofs.Unpack
 
 /-!
@@ -1550,6 +1551,57 @@ theorem strip_witness_eq (st : ParsedIFD) (img : ImageInfo) (h rows strips i j :
         stripSegment_plane st img h rows strips j hstrips hpj,
         Nat.div_eq_of_lt hi, Nat.div_eq_of_lt hj]
   exact stripSegment_eq_of_overlap hrows hstrips h32 hrows32 hpi hpj hyi hyj o1.hdy o2.hdy hy hplane
+
+
+/-- The checked push loop only ever adds the `f i` it was given. -/
+theorem forIn_range_push_checked_mem {doc : Document} {ifdIndex : UInt32} {tag : UInt16}
+    {n : Nat} (f : Nat → Segment) (init r : Array Segment)
+    (h : forIn (List.range n) init (fun i segs => do
+      let segs ← pushSegmentChecked doc ifdIndex tag segs (f i)
+      pure (ForInStep.yield segs)) = .ok r)
+    {s : Segment} (hs : s ∈ r) :
+    (∃ i, s = f i) ∨ s ∈ init := by
+  have hp := forIn_except_preserves (List.range n)
+    (fun i segs => do
+      let segs ← pushSegmentChecked doc ifdIndex tag segs (f i)
+      pure (ForInStep.yield segs))
+    (fun segs => ∀ s ∈ segs, (∃ i, s = f i) ∨ s ∈ init)
+    (by
+      intro i segs t hstep hP
+      simp only [bind, Except.bind] at hstep
+      obtain ⟨segs', hpush, hstep⟩ := except_bind_ok hstep
+      cases hstep
+      unfold pushSegmentChecked at hpush
+      split at hpush
+      · simp [throw] at hpush
+      · simp only [pure, Except.pure, Except.ok.injEq] at hpush
+        intro s hs
+        rw [← hpush] at hs
+        rw [Array.mem_push] at hs
+        rcases hs with hs | rfl
+        · exact hP s hs
+        · exact Or.inl ⟨i, rfl⟩)
+    (by
+      intro i segs t hstep _
+      simp only [bind, Except.bind] at hstep
+      obtain ⟨segs', _hpush, hstep⟩ := except_bind_ok hstep
+      injection hstep with h'
+      exact nomatch h')
+    init (fun s hs => Or.inr hs) r h
+  exact hp s hs
+
+theorem buildStripSegments_mem {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD}
+    {img : ImageInfo} {h rows spp planar : Nat} {segs : Array Segment}
+    (hd : buildStripSegments doc ifdIndex st img h rows spp planar.toUInt16 = .ok segs)
+    {s : Segment} (hs : s ∈ segs) :
+    ∃ i, s = stripSegment st img h rows (ceilDivU64 h rows) i := by
+  unfold buildStripSegments at hd
+  simp only [bind, Except.bind] at hd
+  rcases forIn_range_push_checked_mem
+    (fun i => stripSegment st img h rows (ceilDivU64 h rows) i) #[] segs hd hs with
+    ⟨i, hi⟩ | hmem
+  · exact ⟨i, hi⟩
+  · exact absurd hmem (by simp)
 
 
 end Dng
