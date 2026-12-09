@@ -633,3 +633,13 @@ Validation sweep after pass 14 (same day):
   `lake build` green (97 jobs), `check_no_sorry.sh` ok, `dngunit` all checks
   passed, `dngdiff` 1/1 colorchart and 11/11 generated corpus images
   matched.
+
+### Pass 39 (2026-12-09): extended dngfuzz seed sweep
+
+- `dngfuzz --per-file 50` over seeds 2, 3, 5, 17, 99, 100, 314, 2024:
+  4400 mutants, 0 divergences (in addition to the seed 1/7/11/42/123 runs).
+- Deeper run on the two requested seeds:
+  `dngfuzz --seed 100 --per-file 200` and `--seed 2024 --per-file 200`:
+  4400 mutants, 0 divergences.
+- Totals since the SOI fix: 13 seeds, 11550 mutants, no model/C divergence.
+  No further fix or classification was needed.
