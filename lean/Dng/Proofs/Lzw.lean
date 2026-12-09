@@ -1539,4 +1539,29 @@ theorem lzwCodes_get!_lt_4096 (input : ByteArray) :
   exact lzwCodes_lt_4096 input fuel bitpos nextCode codeSize prev hcs _
     (List.getElem_mem hj)
 
+
+/-- Every chunk tag (as a get! index) is a valid 12-bit code that occurs in
+the mirrored code sequence. -/
+theorem lzwDecode_chunk_tags_get!_spec {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < chunks.length),
+        (chunks[i]!).2 < 4096 ∧
+          (chunks[i]!).2 ∈ lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096 := by
+  obtain ⟨chunks, hc1, hc2, hlen, hget⟩ := lzwDecode_chunk_tags_getElem h
+  refine ⟨chunks, hc1, hc2, fun i hi => ?_⟩
+  have hi' : i < (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length := by
+    omega
+  have htag : (chunks[i]!).2 =
+      (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096)[i]'hi' := by
+    rw [get!_eq_getElem_of_lt hi]
+    exact hget i hi hi'
+  constructor
+  · rw [htag]
+    exact lzwCodes_lt_4096 input _ _ _ _ _ (by omega) _ (List.getElem_mem hi')
+  · rw [htag]
+    exact List.getElem_mem hi'
+
 end Dng
