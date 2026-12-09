@@ -396,4 +396,19 @@ theorem lzw_expand_some {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev cod
     exact lzwExpand_some hwf hle code (by omega)
 
 
+theorem foldl_push_array_toList (s : Array UInt8) (out : Array UInt8) :
+    (s.foldl (fun a v => a.push v) out).toList = out.toList ++ s.toList := by
+  rw [← Array.foldl_toList]
+  have h : ∀ (l : List UInt8) (acc : Array UInt8),
+      (l.foldl (fun a v => a.push v) acc).toList = acc.toList ++ l := by
+    intro l
+    induction l with
+    | nil => intro acc; simp
+    | cons x xs ih =>
+      intro acc
+      rw [List.foldl_cons, ih]
+      simp
+  exact h s.toList out
+
+
 end Dng
