@@ -919,6 +919,95 @@ def lzwCodes (input : ByteArray) : Nat → Nat → Nat → Nat → Nat → List 
             then codeSize + 1 else codeSize)
           code
 
+theorem lzwCodes_length_le (input : ByteArray) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat),
+      (lzwCodes input fuel bitpos nextCode codeSize prev).length ≤ fuel := by
+  intro fuel
+  induction fuel with
+  | zero => intro; simp [lzwCodes]
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev
+    rw [lzwCodes]
+    cases hrc : lzwReadCode input bitpos codeSize with
+    | none => simp
+    | some cp =>
+      rcases cp with ⟨code, bitpos1⟩
+      simp only [hrc]
+      by_cases h257 : (code == 257) = true
+      · simp [h257]
+      · simp only [h257, Bool.false_eq_true, ↓reduceIte]
+        by_cases h256 : (code == 256) = true
+        · simp only [h256, ↓reduceIte]
+          have := ih bitpos1 258 9 4096
+          omega
+        · simp only [h256, Bool.false_eq_true, ↓reduceIte]
+          by_cases hprev : (prev == 4096) = true
+          · simp only [hprev, ↓reduceIte]
+            by_cases hc256 : code ≥ 256
+            · simp [hc256]
+            · simp only [hc256, ↓reduceIte, List.length_cons]
+              have := ih bitpos1 nextCode codeSize code
+              omega
+          · simp only [hprev, Bool.false_eq_true, ↓reduceIte]
+            by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+            · simp [hbad]
+            · simp only [hbad, Bool.false_eq_true, ↓reduceIte, List.length_cons]
+              have := ih bitpos1
+                (if nextCode < 4096 then nextCode + 1 else nextCode)
+                (if nextCode < 4096 && codeSize < 12 && nextCode + 1 == (1 <<< codeSize) - 1
+                  then codeSize + 1 else codeSize) code
+              omega
+
+theorem lzwCodes_lt_4096 (input : ByteArray) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat), codeSize ≤ 12 →
+      ∀ c ∈ lzwCodes input fuel bitpos nextCode codeSize prev, c < 4096 := by
+  intro fuel
+  induction fuel with
+  | zero => intro; simp [lzwCodes]
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev hcs
+    rw [lzwCodes]
+    cases hrc : lzwReadCode input bitpos codeSize with
+    | none => simp
+    | some cp =>
+      rcases cp with ⟨code, bitpos1⟩
+      simp only [hrc]
+      have hcode : code < 4096 := by
+        have hlt := lzwReadCode_lt hrc
+        have hpow : 2 ^ codeSize ≤ 2 ^ 12 := Nat.pow_le_pow_right (by omega) hcs
+        omega
+      by_cases h257 : (code == 257) = true
+      · simp [h257]
+      · simp only [h257, Bool.false_eq_true, ↓reduceIte]
+        by_cases h256 : (code == 256) = true
+        · simp only [h256, ↓reduceIte]
+          exact ih bitpos1 258 9 4096 (by omega)
+        · simp only [h256, Bool.false_eq_true, ↓reduceIte]
+          by_cases hprev : (prev == 4096) = true
+          · simp only [hprev, ↓reduceIte]
+            by_cases hc256 : code ≥ 256
+            · simp [hc256]
+            · simp only [hc256, ↓reduceIte]
+              intro c hc
+              rcases List.mem_cons.mp hc with rfl | hc
+              · exact hcode
+              · exact ih bitpos1 nextCode codeSize code hcs c hc
+          · simp only [hprev, Bool.false_eq_true, ↓reduceIte]
+            by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+            · simp [hbad]
+            · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
+              have hcs' : (if nextCode < 4096 && codeSize < 12 &&
+                    nextCode + 1 == (1 <<< codeSize) - 1 then codeSize + 1 else codeSize) ≤ 12 := by
+                split
+                · rename_i hc
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at hc
+                  omega
+                · omega
+              intro c hc
+              rcases List.mem_cons.mp hc with rfl | hc
+              · exact hcode
+              · exact ih bitpos1 _ _ _ hcs' c hc
+
 /-- Cons-prefix from an equal head and a tail prefix. -/
 theorem prefix_cons_of_eq {a b : Nat} {l l' : List Nat} (h : a = b) (hl : l <+: l') :
     a :: l <+: b :: l' :=
