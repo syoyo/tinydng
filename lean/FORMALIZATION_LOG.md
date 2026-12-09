@@ -1137,3 +1137,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 85 (2026-12-09): get!-indexed take equality for PackBits packet tags
+
+- `Proofs/PackBits.lean`: `packbitsDecode_chunks_tags_map_get!` - for every
+  index below the tag-list length, `(chunks.map Prod.snd)[i]!` equals
+  `(packbitsTags input (input.size + 1) 0)[i]!`, from the take
+  characterization and `List.getElem_take`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

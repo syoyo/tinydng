@@ -1142,5 +1142,29 @@ theorem packbitsDecode_chunk_tags_interval {input : ByteArray} {outCap : Nat}
   rw [hget i hi hi']
   simpa using hinter
 
+
+/-- Pointwise get! form of the take characterization for the packet tags. -/
+theorem packbitsDecode_chunks_tags_map_get! {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < (chunks.map Prod.snd).length),
+        (chunks.map Prod.snd)[i]! = (packbitsTags input (input.size + 1) 0)[i]! := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := packbitsDecode_chunks_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, fun i hi => ?_⟩
+  have hmin : i < min chunks.length (packbitsTags input (input.size + 1) 0).length := by
+    have h0 : i < (List.take chunks.length (packbitsTags input (input.size + 1) 0)).length := by
+      rw [← htake]
+      exact hi
+    rwa [List.length_take] at h0
+  have hlen : i < (packbitsTags input (input.size + 1) 0).length :=
+    Nat.lt_of_lt_of_le hmin (Nat.min_le_right _ _)
+  have htake_i : i < (List.take chunks.length (packbitsTags input (input.size + 1) 0)).length := by
+    rw [List.length_take]
+    exact hmin
+  rw [htake, list_get!_eq_getElem htake_i, list_get!_eq_getElem hlen]
+  exact List.getElem_take
+
 end Dng
 
