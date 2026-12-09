@@ -2188,4 +2188,47 @@ theorem img_hdisj {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : I
   exact segs_hdisj hd hstrip htile
 
 
+/-- `decodeImage_get` with `hdisj` discharged through the dispatch-level
+segment-disjointness chain (`img_hdisj`). -/
+theorem decodeImage_get_nodisj (doc : Document) (img : ImageInfo) (final : Array UInt8)
+    (blk : Segment → Array UInt8) (segs : Array Segment) (st : ParsedIFD)
+    (w hh spp : Nat) (planar : UInt16) (ifdIndex : UInt32)
+    (h : decodeImage doc img = .ok final)
+    (hsegs : img.segments = segs)
+    (hd : buildSegmentsDispatch doc ifdIndex st img w hh spp planar = .ok segs)
+    (hstrip : ∀ (rows : Nat) (segs' : Array Segment),
+      buildStripSegments doc ifdIndex st img hh rows spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i))
+    (htile : ∀ (segs' : Array Segment),
+      buildTileSegments doc ifdIndex st img w hh spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i))
+    (hgeom : ¬ ((img.width.toNat == 0 || img.height.toNat == 0 ||
+      img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
+    (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
+    (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
+      (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
+    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
+    (hwp : 0 < img.width.toNat)
+    (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
+    (hplane : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
+    (hnodup : img.segments.toList.Nodup) :
+    ∀ s ∈ img.segments.toList, ∀ dy dx c b, dy < s.h.toNat → dx < s.w.toNat →
+      c < effSppF img → s.x.toNat + dx < img.width.toNat →
+      s.y.toNat + dy < img.height.toNat → b < outBytesFor img.bitsPerSample.toNat →
+      final[dstSample s (planeSelF img s) img.width.toNat img.samplesPerPixel.toNat dy dx c *
+          outBytesFor img.bitsPerSample.toNat + b]! =
+        (blk s)[((dy * s.w.toNat + dx) * effSppF img + c) *
+          outBytesFor img.bitsPerSample.toNat + b]! :=
+  decodeImage_get doc img final blk h hgeom hplanar hbps hbig hwp hblk hplane hnodup
+    (img_hdisj hsegs hd hstrip htile)
+
+
 end Dng
