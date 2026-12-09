@@ -819,9 +819,11 @@ theorem lzwChain_stable {pfx : Array Nat} {sfx : Array UInt8} {nextCode : Nat}
 
 /-- Setting an entry above the reachable chain does not change the chain. -/
 theorem lzwChain_set_eq {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : Nat}
+    {fc : UInt8}
     (hwf : ∀ c, 256 ≤ c → c < nextCode → pfx[c]! < c) :
     ∀ (fuel c : Nat), c < nextCode →
-      lzwChain (pfx.set! nextCode prev) sfx fuel c = lzwChain pfx sfx fuel c := by
+      lzwChain (pfx.set! nextCode prev) (sfx.set! nextCode fc) fuel c =
+        lzwChain pfx sfx fuel c := by
   intro fuel
   induction fuel with
   | zero => intro c _; rfl
@@ -833,6 +835,7 @@ theorem lzwChain_set_eq {pfx : Array Nat} {sfx : Array UInt8} {nextCode prev : N
     · rw [if_neg h256, if_neg h256]
       by_cases h4096 : c < 4096
       · rw [if_pos h4096, if_pos h4096]
+        rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
         rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
         rw [ih (pfx[c]!) (by have := hwf c (by omega) hc; omega)]
       · rw [if_neg h4096, if_neg h4096]
