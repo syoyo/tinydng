@@ -325,5 +325,83 @@ def packbitsRef (input : ByteArray) : Nat → Nat → List UInt8
     else []
 
 
+/-- The decoder refines the reference expansion: whatever it emits is a
+prefix of `packbitsRef`. -/
+theorem packbitsDecodeGo_spec (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel ip : Nat) (out out' : Array UInt8),
+      packbitsDecodeGo input outCap fuel ip out = some out' →
+      ∃ l, out'.toList = out.toList ++ l ∧ l <+: packbitsRef input fuel ip := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip out out' h
+    simp [packbitsDecodeGo] at h
+    subst h
+    exact ⟨[], by simp, List.nil_prefix⟩
+  | succ f ih =>
+    intro ip out out' h
+    unfold packbitsDecodeGo at h
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceDIte] at h
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte] at h
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            have hg : ¬ (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1) >
+                input.size) := by
+              simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+              exact hguard.1
+            obtain ⟨l, hl, hpre⟩ := ih _ _ out' h
+            unfold packbitsRef
+            rw [if_pos hip, if_pos h128, if_pos hn, if_neg hg]
+            exact ⟨_, by
+              rw [hl, foldl_push_get_content]
+              exact List.append_assoc _ _ _, append_of_prefix hpre _⟩
+        · simp only [hn, ↓reduceIte] at h
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte] at h
+            obtain ⟨l, hl, hpre⟩ := ih _ out out' h
+            exact ⟨l, hl, by
+              unfold packbitsRef
+              rwa [if_pos hip, if_pos h128, if_neg hn, if_pos hnoop]⟩
+          · simp only [hnoop, Bool.false_eq_true, ↓reduceIte] at h
+            split at h
+            · contradiction
+            · rename_i hguard
+              have hg : ¬ (ip + 1 ≥ input.size) := by
+                simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+                omega
+              obtain ⟨l, hl, hpre⟩ := ih _ _ out' h
+              unfold packbitsRef
+              rw [if_pos hip, if_pos h128, if_neg hn, if_neg hnoop, if_neg hg]
+              exact ⟨_, by
+                rw [hl, foldl_push_const_content, range_map_const]
+                exact List.append_assoc _ _ _, append_of_prefix hpre _⟩
+      · simp only [h128, ↓reduceIte, Int.sub_zero] at h
+        rw [if_pos (by omega : ((input.get! ip).toNat : Int) ≥ 0)] at h
+        split at h
+        · contradiction
+        · rename_i hguard
+          have hg : ¬ (ip + 1 + (((input.get! ip).toNat : Int).toNat + 1) > input.size) := by
+            simp only [Bool.or_eq_true, decide_eq_true_eq, not_or] at hguard
+            exact hguard.1
+          obtain ⟨l, hl, hpre⟩ := ih _ _ out' h
+          unfold packbitsRef
+          rw [if_pos hip, if_neg h128]
+          simp only [Int.sub_zero]
+          rw [if_pos (by omega : ((input.get! ip).toNat : Int) ≥ 0), if_neg hg]
+          exact ⟨_, by
+            rw [hl, foldl_push_get_content]
+            exact List.append_assoc _ _ _, append_of_prefix hpre _⟩
+    · simp only [hip, ↓reduceDIte, Option.some.injEq] at h
+      subst h
+      unfold packbitsRef
+      rw [if_neg hip]
+      exact ⟨[], by simp, List.nil_prefix⟩
+
+
 end Dng
 
