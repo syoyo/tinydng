@@ -689,3 +689,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 43 (2026-12-09): SOF11 scan prefix is the scan of the prefix
+
+- `Codec/Sof11.lean`: `sof11Scan_extract_eq` -
+  `(sof11Scan w diffs).extract 0 n = sof11Scan w (diffs.extract 0 n)` for
+  `n ≤ diffs.size`, from `sof11Scan_extract` plus the fold-prefix lemma
+  (`List.prefix_iff_eq_take`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

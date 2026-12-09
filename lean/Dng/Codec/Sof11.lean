@@ -284,4 +284,20 @@ theorem sof11Scan_get! (w : Nat) (diffs : Array Int) {i : Nat} (hi : i < diffs.s
     if_pos (by rw [hS])]
   rfl
 
+
+/-- The first `n` scanned samples are the scan of the first `n`
+differentials. -/
+theorem sof11Scan_extract_eq (w : Nat) (diffs : Array Int) {n : Nat} (hn : n ≤ diffs.size) :
+    (sof11Scan w diffs).extract 0 n = sof11Scan w (diffs.extract 0 n) := by
+  apply Array.toList_inj.mp
+  rw [Array.toList_extract]
+  show (sof11Scan w diffs).toList.take n = (sof11Scan w (diffs.extract 0 n)).toList
+  rw [← sof11Scan_extract w diffs hn, scan_eq]
+  have hpre := fold_prefix_range w diffs hn
+  have hlen : ((List.range n).foldl (sstep w diffs) #[]).toList.length = n := by
+    rw [Array.length_toList, state_size]
+  have htake := List.prefix_iff_eq_take.mp hpre
+  rw [hlen] at htake
+  exact htake.symm
+
 end Dng
