@@ -1881,7 +1881,7 @@ theorem tileSegment_overlap {st : ParsedIFD} {img : ImageInfo}
     rw [Nat.mul_comm]
     exact Nat.div_add_mod j perPlane
   rw [hp, hloc] at e1
-  exact e1.trans e2.symm
+  exact e1.symm.trans e2
 
 
 end Dng
