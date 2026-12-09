@@ -207,4 +207,40 @@ theorem lzwDecode_size_le {input : ByteArray} {outCap : Nat} {out : Array UInt8}
   exact lzwDecode_go_size_le input outCap (input.size * 8 + outCap + 16) 0 258 9 4096
     #[] (Array.replicate 4096 0) (Array.replicate 4096 0) out (Nat.zero_le _) h
 
+/-- The first byte of an expansion is the dictionary chain's root character. -/
+theorem lzw_first_eq (pfx : Array Nat) (sfx : Array UInt8) :
+    ∀ (fuel c : Nat) (acc : Array UInt8),
+      (lzwExpand.go pfx sfx fuel c acc).map (fun s => s[0]!) =
+        lzwFirstChar.go pfx fuel c := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro c acc
+    rfl
+  | succ f ih =>
+    intro c acc
+    unfold lzwExpand.go lzwFirstChar.go
+    split
+    · rename_i hc
+      have h0 : (acc.push (UInt8.ofNat c)).reverse[0]! = UInt8.ofNat c := by
+        rw [Array.reverse_push, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
+          Array.getElem?_append_left (by simp)]
+        simp
+      show some ((acc.push (UInt8.ofNat c)).reverse[0]!) = some (UInt8.ofNat c)
+      rw [h0]
+    · split
+      · exact ih _ _
+      · rfl
+
+/-- The first byte of the expansion is the first-character query. -/
+theorem lzwFirstChar_expand (pfx : Array Nat) (sfx : Array UInt8) (code : Nat)
+    (s : Array UInt8) (h : lzwExpand pfx sfx code = some s) :
+    lzwFirstChar pfx code = some s[0]! := by
+  have hmain := lzw_first_eq pfx sfx 4096 code #[]
+  unfold lzwExpand at h
+  rw [h] at hmain
+  show lzwFirstChar.go pfx 4096 code = some s[0]!
+  simpa using hmain.symm
+
+
 end Dng
