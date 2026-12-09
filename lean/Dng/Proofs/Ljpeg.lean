@@ -424,6 +424,47 @@ theorem ljpegLoop_trace (w : Nat) (info : JpegInfo) (tbl : HCode)
   have hr : (List.range total)[i]! = i := by simp [hi]
   simpa [hr] using this
 
+/-- The loop trace refined with the Huffman symbol decoded at each step:
+every step of the trace reads `(cat, p1)` from `jHuff` and writes the
+predictor-plus-residual pixel into the sample and output buffers. -/
+theorem ljpegLoop_trace_huff (w : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (total : Nat)
+    (init r : Array Nat × Array UInt8 × Nat)
+    (h : forIn (List.range total) init (fun idx s => ljpegStep w info tbl ent idx s) = some r) :
+    ∃ ss : List (Array Nat × Array UInt8 × Nat),
+      ss.length = total + 1 ∧ ss.head? = some init ∧ ss.getLast? = some r ∧
+      ∀ i, i < total →
+        ∃ cat v p1 p2,
+          jHuff tbl ent ss[i]!.2.2 = some (cat, p1) ∧
+          (if cat = 0 then v = 0 ∧ p2 = p1
+           else jReadBits ent p1 cat = some (v, p2)) ∧
+          ss[i + 1]! =
+            (ss[i]!.1.set! i
+                (ljpegWrap (ljpegPredictor w info ss[i]!.1 i + extendSign v cat)),
+              (ss[i]!.2.1.set! (i * 2)
+                    (UInt8.ofNat
+                      ((ljpegWrap (ljpegPredictor w info ss[i]!.1 i + extendSign v cat)) &&& 255))).set!
+                (i * 2 + 1)
+                (UInt8.ofNat
+                  (((ljpegWrap (ljpegPredictor w info ss[i]!.1 i + extendSign v cat)) >>> 8) &&& 255)),
+              p2) := by
+  obtain ⟨ss, hlen, hhead, hlast, hstep⟩ := ljpegLoop_trace w info tbl ent total init r h
+  exact ⟨ss, hlen, hhead, hlast, fun i hi =>
+    ljpegStep_pixel_exact w info tbl ent i ss[i]! ss[i + 1]! (hstep i hi)⟩
+
+
+/-- A pixel step only writes its own two output words. -/
+theorem ljpegStep_frame (w : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (idx : Nat) (s s' : Array Nat × Array UInt8 × Nat)
+    (h : ljpegStep w info tbl ent idx s = some (ForInStep.yield s'))
+    {k : Nat} (h1 : k ≠ idx * 2) (h2 : k ≠ idx * 2 + 1) :
+    s'.2.1[k]! = s.2.1[k]! := by
+  obtain ⟨cat, v, p1, p2, hp, hread, hs'⟩ := ljpegStep_pixel_exact w info tbl ent idx s s' h
+  rw [hs']
+  dsimp only
+  rw [Array.getElem!_set!_ne _ (idx * 2 + 1) k _ (by omega),
+    Array.getElem!_set!_ne _ (idx * 2) k _ (by omega)]
+
 /-- Baseline / progressive / arithmetic SOF markers are not lossless SOF3:
 the model's `ljpegDecodeBytes` rejects a stream that starts with SOI + SOF0. -/
 theorem ljpegDecodeBytes_rejects_sof0 :

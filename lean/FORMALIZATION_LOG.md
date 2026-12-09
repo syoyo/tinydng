@@ -1392,3 +1392,16 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 110 (2026-12-09): LJPEG trace tied to Huffman symbols (first step)
+
+- `Proofs/Ljpeg.lean`: `ljpegLoop_trace_huff` - the loop trace refined with
+  the Huffman symbol decoded at each step (each step reads `(cat, p1)` from
+  `jHuff` and writes the predictor-plus-residual pixel), and
+  `ljpegStep_frame` - a pixel step only writes its own two output words.
+- This starts the documented loop-trace refinement; the remaining step is
+  iterating the frame lemma along the trace so the final output words are
+  tied to their step's symbol.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
