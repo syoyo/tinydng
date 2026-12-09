@@ -1,4 +1,5 @@
 import Dng.Decode
+import Dng.Geometry
 import Dng.Proofs.Unpack
 
 /-!
@@ -1391,6 +1392,22 @@ theorem gridLoc_inj {stride loc1 loc2 d1 d2 : Nat} (hstride : 0 < stride)
   have e2 : loc2 = (loc2 * stride + d2) / stride := by
     rw [mul_add_div' _ _ _ hstride, Nat.div_eq_of_lt hd2, Nat.add_zero]
   rw [e1, e2, h]
+
+
+/-- A strip segment's index is determined by its plane and row:
+`plane * stripsPerPlane + y / rows = i`. -/
+theorem stripSegment_coords (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat)
+    (hrows : 0 < rows) (hstrips : 0 < strips)
+    (hplane : i / strips < 2 ^ 16) (hy : (i % strips) * rows < 2 ^ 32) :
+    (stripSegment st img h rows strips i).plane.toNat * strips +
+        (stripSegment st img h rows strips i).y.toNat / rows = i := by
+  unfold stripSegment
+  dsimp only
+  simp only [if_pos hstrips]
+  rw [UInt16.toNat_ofNat', UInt32.toNat_ofNat',
+    Nat.mod_eq_of_lt hplane, Nat.mod_eq_of_lt hy,
+    Nat.mul_comm (i % strips) rows, Nat.mul_div_cancel_left _ hrows]
+  simpa [Nat.mul_comm] using Nat.div_add_mod i strips
 
 
 end Dng
