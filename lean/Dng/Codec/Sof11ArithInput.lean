@@ -866,6 +866,43 @@ theorem arithInputBits_code_lt (ps : List Nat) :
               rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
 
 
+/-- A decode from an already-normalised range stays normalised. -/
+theorem arithInputBits_range_eq_zero_or_ge_256_of (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      (st.range = 0 ∨ 256 ≤ st.range) → st'.range = 0 ∨ 256 ≤ st'.range := by
+  intro st bs st' h hnorm
+  rcases arithInputBits_range_eq_zero_or_ge_256_or ps st bs st' h with h2 | h2 | h2
+  · exact Or.inl h2
+  · exact Or.inr h2
+  · subst h2
+    exact hnorm
+
+/-- A nonempty byte-input decode leaves range 0 or at least 256. -/
+theorem arithInputBits_range_eq_zero_or_ge_256 (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → ps ≠ [] →
+      st'.range = 0 ∨ 256 ≤ st'.range := by
+  intro st bs st' h hne
+  cases ps with
+  | nil => exact absurd rfl hne
+  | cons p ps =>
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        have h1 : st1.range = 0 ∨ 256 ≤ st1.range := by
+          rcases arithInputBit_range_cases p st b st1 hb with hc | hc <;> rw [hc]
+          · exact arithRenorm_range_eq_zero_or_ge_256 _
+          · exact arithRenorm_range_eq_zero_or_ge_256 _
+        have h2 := arithInputBits_range_eq_zero_or_ge_256_of ps st1 bs1 st2 hr h1
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact h2
+
 /-- Renormalisation keeps the cursor or advances it by exactly one byte. -/
 theorem arithRenorm_pos_cases (st : ArithInput) :
     (arithRenorm st).pos = st.pos ∨ (arithRenorm st).pos = st.pos + 1 := by

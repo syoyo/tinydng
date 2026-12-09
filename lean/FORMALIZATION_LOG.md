@@ -1026,3 +1026,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 74 (2026-12-09): normalised range after a nonempty byte-input decode
+
+- `Codec/Sof11ArithInput.lean`: `arithInputBits_range_eq_zero_or_ge_256_of`
+  (a decode from an already-normalised range stays normalised, from the
+  `_or` form) and `arithInputBits_range_eq_zero_or_ge_256` (a nonempty decode
+  leaves range 0 or ≥ 256, using the first step's renormalisation).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
