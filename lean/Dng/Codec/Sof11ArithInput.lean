@@ -82,6 +82,14 @@ theorem arithRenorm_range_mono (st : ArithInput) : st.range ≤ (arithRenorm st)
   · simp only
     omega
 
+/-- Renormalisation multiplies the range by at most 256. -/
+theorem arithRenorm_range_le_mul (st : ArithInput) :
+    (arithRenorm st).range ≤ st.range * 256 := by
+  unfold arithRenorm
+  split
+  · omega
+  · split <;> simp <;> omega
+
 /-- Renormalisation is idempotent once the range is positive. -/
 theorem arithRenorm_idem (st : ArithInput) (h : 0 < st.range) :
     arithRenorm (arithRenorm st) = arithRenorm st :=
@@ -150,6 +158,32 @@ theorem arithInputBit_range_ge_256 (p : Nat) (st : ArithInput) (b : Bool) (st' :
       cases h
       exact arithRenorm_range_ge_256 _
         (Nat.sub_pos_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_not_lt hlt) hcode))
+
+/-- A successful decision multiplies the range by at most 256. -/
+theorem arithInputBit_range_le_mul (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) : st'.range ≤ st.range * 256 := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    have hp : p ≤ 4096 := by
+      simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, not_or] at hguard
+      omega
+    by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hb := arithRenorm_range_le_mul { st with range := st.range * p / 4096 }
+      have hsplit : st.range * p / 4096 ≤ st.range := by
+        calc st.range * p / 4096 ≤ st.range * 4096 / 4096 :=
+              Nat.div_le_div_right (Nat.mul_le_mul_left _ hp)
+          _ = st.range := by simp
+      exact Nat.le_trans hb (Nat.mul_le_mul_right 256 hsplit)
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hb := arithRenorm_range_le_mul
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
+      exact Nat.le_trans hb (Nat.mul_le_mul_right 256 (Nat.sub_le _ _))
 
 /-- A successful renormalising decision keeps the byte cursor inside the
 input. -/
@@ -355,6 +389,36 @@ theorem arithInputBits_range_ge_256 (ps : List Nat) :
   rcases arithInputBits_range_ge_256_or ps st bs st' h hcode with hge | ⟨hps, _⟩
   · exact hge
   · exact absurd hps hne
+
+/-- Decoding multiplies the range by at most 256 per probability. -/
+theorem arithInputBits_range_le_mul_pow (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      st'.range ≤ st.range * 256 ^ ps.length := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    simp
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have h1 := arithInputBit_range_le_mul p st b st1 hb
+        have h2 := ih st1 bs1 st2 hr
+        simp only [List.length_cons]
+        calc st2.range ≤ st1.range * 256 ^ ps.length := h2
+          _ ≤ (st.range * 256) * 256 ^ ps.length := Nat.mul_le_mul_right _ h1
+          _ = st.range * 256 ^ (ps.length + 1) := by
+              rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
 
 /-- Decoding a probability list keeps the byte cursor inside the input. -/
 theorem arithInputBits_pos_le (ps : List Nat) :

@@ -563,3 +563,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 33 (2026-12-09): range upper bounds
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_range_le_mul` (renormalisation
+  multiplies the range by at most 256), `arithInputBit_range_le_mul`
+  (`st'.range ≤ st.range * 256`; the guard gives `p ≤ 4096`, so
+  `split ≤ range`), and the fold `arithInputBits_range_le_mul_pow`
+  (`st'.range ≤ st.range * 256 ^ ps.length`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
