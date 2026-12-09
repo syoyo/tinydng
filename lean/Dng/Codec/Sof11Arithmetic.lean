@@ -63,6 +63,24 @@ theorem arithBit_range_le (p : Nat) (st : ArithState) (b : Bool) (st' : ArithSta
     · cases h
       exact Nat.sub_le _ _
 
+/-- A successful arithmetic decision leaves a positive range when the code
+was inside the range. -/
+theorem arithBit_range_pos (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) (hcode : st.code < st.range) :
+    0 < st'.range := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    split at h
+    · rename_i hlt
+      cases h
+      exact Nat.lt_of_le_of_lt (Nat.zero_le _) hlt
+    · rename_i hnlt
+      cases h
+      exact Nat.sub_pos_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_not_lt hnlt) hcode)
+
 /-- A successful arithmetic decision keeps the code inside the current range. -/
 theorem arithBit_code_lt_range (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
     (h : arithBit p st = some (b, st')) (hcode : st.code < st.range) :
@@ -127,6 +145,32 @@ theorem arithBits_range_le (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         exact Nat.le_trans (ih st1 bs1 st2 hr) (arithBit_range_le p st b st1 hb)
+
+/-- Decoding a probability list keeps the range positive while the code stays
+inside it. -/
+theorem arithBits_range_pos (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') → 0 < st.range → st.code < st.range →
+      0 < st'.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hpos hcode
+    simp [arithBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact hpos
+  | cons p ps ih =>
+    intro st bs st' h hpos hcode
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact ih st1 bs1 st2 hr (arithBit_range_pos p st b st1 hb hcode)
+          (arithBit_code_lt_range p st b st1 hb hcode)
 
 /-- Decoding a probability list preserves the code-inside-range invariant. -/
 theorem arithBits_code_lt_range (ps : List Nat) :

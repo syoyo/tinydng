@@ -407,3 +407,17 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 18 (2026-12-09): range positivity / progress invariants
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_range_pos` (a successful decision
+  keeps the range positive while the code is inside it) and the fold
+  `arithBits_range_pos`.
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_range_ge_256` (renormalisation
+  restores at least 8 bits of range when the range is positive),
+  `arithInputBit_range_pos` and the fold `arithInputBits_range_pos`.
+- Division is kept out of `omega`: the split branches use
+  `Nat.lt_of_le_of_lt`/`Nat.sub_pos_of_lt` directly.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

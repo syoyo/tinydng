@@ -51,6 +51,17 @@ theorem arithRenorm_code_lt_range (st : ArithInput) (h : st.code < st.range) :
       · simp
     omega
 
+/-- Renormalisation restores at least 8 bits of range. -/
+theorem arithRenorm_range_ge_256 (st : ArithInput) (h : 0 < st.range) :
+    256 ≤ (arithRenorm st).range := by
+  unfold arithRenorm
+  split
+  · rename_i hge
+    omega
+  · simp only
+    have h1 : 1 ≤ st.range := h
+    simpa using Nat.mul_le_mul_right 256 h1
+
 /-- One renormalising binary decision. -/
 def arithInputBit (p : Nat) (st : ArithInput) : Option (Bool × ArithInput) :=
   if st.range == 0 || 4096 < p then none
@@ -76,6 +87,27 @@ theorem arithInputBit_code_lt_range (p : Nat) (st : ArithInput) (b : Bool) (st' 
     · simp only [hlt, ↓reduceIte] at h
       cases h
       exact arithRenorm_code_lt_range _ (Nat.sub_lt_sub_right (by omega) hcode)
+
+/-- A successful renormalising decision leaves a positive range. -/
+theorem arithInputBit_range_pos (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) (hcode : st.code < st.range) :
+    0 < st'.range := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have := arithRenorm_range_ge_256 { st with range := st.range * p / 4096 }
+        (Nat.lt_of_le_of_lt (Nat.zero_le _) hlt)
+      omega
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have := arithRenorm_range_ge_256
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
+        (Nat.sub_pos_of_lt (Nat.lt_of_le_of_lt (Nat.le_of_not_lt hlt) hcode))
+      omega
 
 /-- Decode a list of renormalising binary decisions. -/
 def arithInputBits : List Nat → ArithInput → Option (List Bool × ArithInput)
@@ -133,6 +165,32 @@ theorem arithInputBits_code_lt_range (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         exact ih st1 bs1 st2 hr (arithInputBit_code_lt_range p st b st1 hb hcode)
+
+/-- Decoding a probability list keeps the range positive while the code stays
+inside it. -/
+theorem arithInputBits_range_pos (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → 0 < st.range → st.code < st.range →
+      0 < st'.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hpos hcode
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact hpos
+  | cons p ps ih =>
+    intro st bs st' h hpos hcode
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact ih st1 bs1 st2 hr (arithInputBit_range_pos p st b st1 hb hcode)
+          (arithInputBit_code_lt_range p st b st1 hb hcode)
 
 /-- End-to-end byte-input SOF11 path. -/
 def sof11DecodeBytesFromInput (w : Nat) (ps : List Nat) (st : ArithInput) :
