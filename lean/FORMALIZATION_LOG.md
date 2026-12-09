@@ -358,3 +358,14 @@ bash tests/check_no_sorry.sh
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+Validation sweep after pass 14 (same day):
+- `dngfuzz --seed {1,11,42,123} --per-file 50`: 2200 mutants total,
+  0 divergences (1384 agree-decode, 816 agree-reject).
+- ASan+UBSan over the bundled generated corpus (11 files) plus
+  `colorchart.dng`: clean (the script's external `tests_data` fixtures are
+  absent from this checkout, so the sweep was run directly with
+  `td_decode_hash`).
+- `dngdiff` over the 9 real fixtures present in the checkout: 9/9 images
+  matched the C oracle.
+
