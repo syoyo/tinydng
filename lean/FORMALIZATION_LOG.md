@@ -1527,3 +1527,14 @@ Validation sweep after pass 14 (same day):
   (the encoder round-trip in M3 targets `ljpegDiffs` and `ljpegRecon`).
 - Verification: capped `lake build` green (101 jobs), `check_no_sorry.sh`
   ok, `dngunit` all checks passed, `dngdiff` 18/18 matched.
+
+### Pass 119 (2026-12-10): M1 - multi-component LJPEG spec
+
+- `Proofs/LjpegSpec.lean`: `ljpegDiffsMulti` (entropy layer; element `k`
+  uses the table of component `k % spp`), `ljpegUpdMulti`/`ljpegReconMulti`
+  (interleaved reconstruction into per-component planes and the
+  `idx * spp + c` output word), `ljpegStepMulti_eq`,
+  `ljpegMultiLoop_eq_spec`, `ljpegMultiScan_eq_spec`, and the decoder-level
+  `ljpegDecodeMulti_eq_spec`.  M1 is complete for both decode paths.
+- Verification: capped `lake build` green, `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 18/18 matched.
