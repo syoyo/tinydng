@@ -1008,5 +1008,26 @@ theorem packbitsDecode_chunks_nonempty {input : ByteArray} {outCap : Nat} {out :
   rw [hc2 p hp]
   exact hne
 
+
+/-- The tag list is also the take of the cursor sequence at any larger
+fuel. -/
+theorem packbitsDecode_chunks_tags_eq_take_add {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : packbitsDecode input outCap = some out) (k : Nat) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      chunks.map Prod.snd =
+        (packbitsTags input (input.size + 1 + k) 0).take chunks.length := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := packbitsDecode_chunks_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen : chunks.length ≤ (packbitsTags input (input.size + 1) 0).length := by
+    have := congrArg List.length htake
+    simp only [List.length_map, List.length_take] at this
+    omega
+  rw [htake]
+  rcases packbitsTags_prefix_add input k (input.size + 1) 0 with ⟨t, ht⟩
+  rw [← ht]
+  exact (List.take_append_of_le_length hlen).symm
+
 end Dng
 
