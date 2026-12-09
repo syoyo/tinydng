@@ -869,3 +869,17 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 60 (2026-12-09): strict range bound for the renormalising kernel
+
+- `Codec/Sof11ArithInput.lean`: `arithInputBit_range_lt_mul` -
+  `st'.range < st.range * 256` when `0 < p < 4096` and `4096 ≤ range`, and
+  `arithInputBits_range_lt_mul_pow` - a nonempty list gives
+  `st'.range < st.range * 256 ^ ps.length`.
+- Note: the literal strict-decrease analogue `st'.range < st.range` is false
+  here, because renormalisation can multiply a small split by 256; the strict
+  form is therefore stated against the `* 256` bound (the strict companion of
+  `arithInputBits_range_le_mul_pow`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

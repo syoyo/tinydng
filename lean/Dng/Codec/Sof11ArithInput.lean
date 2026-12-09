@@ -633,4 +633,67 @@ theorem sof11DecodeBytesFromInput_mem (w : Nat) (ps : List Nat) (st : ArithInput
   obtain ⟨v, hv, hbv⟩ := sof11ScanBytes_mem w (bitsToDiffs bs) hb
   exact ⟨bs, st1, v, hb1, hv, hbv⟩
 
+
+/-- A decision strictly multiplies the range by less than 256 when the
+probability is strictly between 0 and 4096 and the range is at least 4096.
+(The plain `st'.range < st.range` analogue is false: renormalisation can
+multiply a small split by 256.) -/
+theorem arithInputBit_range_lt_mul (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) (hp0 : 0 < p) (hp : p < 4096)
+    (hrange : 4096 ≤ st.range) : st'.range < st.range * 256 := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hsplit_lt : st.range * p / 4096 < st.range := by
+        rw [Nat.div_lt_iff_lt_mul (by decide : 0 < 4096)]
+        exact Nat.mul_lt_mul_of_pos_left hp (by omega)
+      exact Nat.lt_of_le_of_lt (arithRenorm_range_le_mul _)
+        (Nat.mul_lt_mul_of_pos_right hsplit_lt (by decide))
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      have hsplit_pos : 0 < st.range * p / 4096 := by
+        apply Nat.div_pos
+        · have := Nat.mul_le_mul hrange hp0
+          simpa using this
+        · decide
+      have hsub : st.range - st.range * p / 4096 < st.range := by omega
+      exact Nat.lt_of_le_of_lt (arithRenorm_range_le_mul _)
+        (Nat.mul_lt_mul_of_pos_right hsub (by decide))
+
+/-- Decoding a nonempty probability list multiplies the range by strictly
+less than `256 ^ ps.length`. -/
+theorem arithInputBits_range_lt_mul_pow (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      (∀ p ∈ ps, 0 < p ∧ p < 4096) → 4096 ≤ st.range → ps ≠ [] →
+      st'.range < st.range * 256 ^ ps.length := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hall hrange hne
+    exact absurd rfl hne
+  | cons p ps ih =>
+    intro st bs st' h hall hrange _
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have hp := hall p (by simp)
+      have h1 := arithInputBit_range_lt_mul p st b st1 hb hp.1 hp.2 hrange
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have h2 := arithInputBits_range_le_mul_pow ps st1 bs1 st2 hr
+        simp only [List.length_cons]
+        calc st2.range ≤ st1.range * 256 ^ ps.length := h2
+          _ < (st.range * 256) * 256 ^ ps.length :=
+              Nat.mul_lt_mul_of_pos_right h1 (Nat.pow_pos (by decide))
+          _ = st.range * 256 ^ (ps.length + 1) := by
+              rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
+
 end Dng
