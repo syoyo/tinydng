@@ -1753,4 +1753,32 @@ theorem lzwDecode_chunk_tags_get!_stable {input : ByteArray} {outCap : Nat}
   rw [htake, get!_eq_getElem_of_lt htake_i, get!_eq_getElem_of_lt hlen]
   exact List.getElem_take
 
+
+/-- Interval form against the stable code sequence. -/
+theorem lzwDecode_chunk_tags_interval_stable {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.length ≤ (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).length ∧
+      ∀ (i : Nat) (hi : i < chunks.length),
+        (chunks[i]'hi).2 < 4096 ∧
+          (chunks[i]'hi).2 ∈ lzwCodes input (input.size * 8 + 1) 0 258 9 4096 := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := lzwDecode_chunk_tags_eq_take_stable h
+  have hlen : chunks.length ≤ (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).length := by
+    have h := congrArg List.length htake
+    simp only [List.length_map, List.length_take] at h
+    omega
+  refine ⟨chunks, hc1, hc2, hlen, fun i hi => ?_⟩
+  have hi' : i < (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).length := by omega
+  have htag : (chunks[i]'hi).2 =
+      (lzwCodes input (input.size * 8 + 1) 0 258 9 4096)[i]'hi' := by
+    have h := congrArg (fun l => l[i]?) htake
+    rw [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_take, if_pos hi,
+      List.getElem?_eq_getElem hi'] at h
+    simpa using h
+  rw [htag]
+  exact ⟨lzwCodes_lt_4096 input _ 0 258 9 4096 (by omega) _ (List.getElem_mem hi'),
+    List.getElem_mem hi'⟩
+
 end Dng
