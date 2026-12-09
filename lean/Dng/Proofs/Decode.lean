@@ -2120,4 +2120,42 @@ theorem pushSegmentChecked_empty {doc : Document} {ifdIndex : UInt32} {tag : UIn
   simp
 
 
+theorem segs_hdisj {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : ImageInfo}
+    {w h spp : Nat} {planar : UInt16} {segs : Array Segment}
+    (hd : buildSegmentsDispatch doc ifdIndex st img w h spp planar = .ok segs)
+    (hstrip : ∀ (rows : Nat) (segs' : Array Segment),
+      buildStripSegments doc ifdIndex st img h rows spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i))
+    (htile : ∀ (segs' : Array Segment),
+      buildTileSegments doc ifdIndex st img w h spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i)) :
+    ∀ s1 ∈ segs.toList, ∀ s2 ∈ segs.toList, s1 ≠ s2 → ∀ i,
+      Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+      ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) := by
+  unfold buildSegmentsDispatch at hd
+  dsimp only at hd
+  split at hd <;> try split at hd <;> try split at hd <;> try split at hd <;>
+    try split at hd <;> try split at hd <;> try split at hd <;> try split at hd <;>
+    try split at hd <;> try split at hd <;> try split at hd <;> try split at hd
+  all_goals (try (simp [throw] at hd))
+  all_goals (first
+    | (exact htile _ hd)
+    | (exact hstrip _ _ hd)
+    | (intro s1 hs1 s2 hs2 hne i _ _
+       have hl := pushSegmentChecked_empty hd
+       rw [hl] at hs1 hs2
+       simp only [List.mem_singleton] at hs1 hs2
+       exact hne (hs1.trans hs2.symm)))
+
+
 end Dng
