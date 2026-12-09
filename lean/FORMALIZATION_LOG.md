@@ -740,3 +740,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 48 (2026-12-09): SOF11 byte-pair reconstruction
+
+- `Codec/Sof11.lean`: `uint8_ofNat_and_255_toNat` (reading back a masked
+  byte) and `sof11ScanBytes_pair_toNat` - for `i < (sof11Scan w diffs).size`,
+  reading the byte pair at `2i`/`2i+1` as a little-endian Nat returns the
+  `i`-th scanned sample, combining `sof11ScanBytes_getElem?` with
+  `sample_low_high`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

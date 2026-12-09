@@ -419,4 +419,36 @@ theorem sample_low_high (v : Nat) (h : v < 65536) :
   rw [h1, h2]
   omega
 
+
+/-- Reading a masked byte back as a Nat. -/
+theorem uint8_ofNat_and_255_toNat (v : Nat) :
+    (UInt8.ofNat (v &&& 255)).toNat = v &&& 255 := by
+  rw [UInt8.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (Nat.and_lt_two_pow v (by decide : 255 < 2 ^ 8))
+
+/-- The little-endian byte pair at `2i`/`2i+1` reconstructs the `i`-th
+scanned sample. -/
+theorem sof11ScanBytes_pair_toNat (w : Nat) (diffs : Array Int) {i : Nat}
+    (hi : i < (sof11Scan w diffs).size) :
+    ((sof11ScanBytes w diffs).toList[2 * i]!).toNat +
+      ((sof11ScanBytes w diffs).toList[2 * i + 1]!).toNat * 256 =
+        (sof11Scan w diffs)[i] := by
+  have hsize : (sof11Scan w diffs).size = diffs.size := sof11Scan_size w diffs
+  have hi' : i < diffs.size := by omega
+  have hsamp : (sof11Scan w diffs).toList[i]? =
+      some ((sof11Scan w diffs)[i]'(by simpa using hi)) := by
+    rw [List.getElem?_eq_getElem (by simpa using hi), Array.getElem_toList]
+  obtain ⟨hlo, hhi⟩ := sof11ScanBytes_getElem? w diffs i
+  rw [hsamp] at hlo hhi
+  have hlo' : (sof11ScanBytes w diffs).toList[2 * i]! =
+      UInt8.ofNat ((sof11Scan w diffs)[i] &&& 255) := by
+    rw [LawfulGetElem.getElem!_def, hlo]
+    rfl
+  have hhi' : (sof11ScanBytes w diffs).toList[2 * i + 1]! =
+      UInt8.ofNat (((sof11Scan w diffs)[i] >>> 8) &&& 255) := by
+    rw [LawfulGetElem.getElem!_def, hhi]
+    rfl
+  rw [hlo', hhi', uint8_ofNat_and_255_toNat, uint8_ofNat_and_255_toNat]
+  exact sample_low_high _ (sof11Scan_getElem_lt_65536 w diffs hi')
+
 end Dng
