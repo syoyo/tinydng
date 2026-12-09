@@ -67,6 +67,18 @@ theorem arithRenorm_range_ge_256 (st : ArithInput) (h : 0 < st.range) :
     have h1 : 1 ≤ st.range := h
     simpa using Nat.mul_le_mul_right 256 h1
 
+/-- Renormalisation is the identity on states whose range is already at
+least 256. -/
+theorem arithRenorm_eq_self (st : ArithInput) (h : 256 ≤ st.range) :
+    arithRenorm st = st := by
+  unfold arithRenorm
+  rw [if_pos h]
+
+/-- Renormalisation is idempotent once the range is positive. -/
+theorem arithRenorm_idem (st : ArithInput) (h : 0 < st.range) :
+    arithRenorm (arithRenorm st) = arithRenorm st :=
+  arithRenorm_eq_self _ (arithRenorm_range_ge_256 st h)
+
 /-- One renormalising binary decision. -/
 def arithInputBit (p : Nat) (st : ArithInput) : Option (Bool × ArithInput) :=
   if st.range == 0 || 4096 < p then none

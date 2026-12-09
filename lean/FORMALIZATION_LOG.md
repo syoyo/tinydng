@@ -478,3 +478,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 25 (2026-12-09): renormalisation idempotence
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_eq_self` (renormalisation is
+  the identity once the range is at least 256) and `arithRenorm_idem`
+  (idempotent for a positive range, from `arithRenorm_range_ge_256`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
