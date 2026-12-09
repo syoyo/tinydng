@@ -865,5 +865,28 @@ theorem packbitsDecode_chunks_tags_eq_take {input : ByteArray} {outCap : Nat} {o
   rcases hcp with ⟨t, ht⟩
   rw [← ht, ← List.length_map (f := Prod.snd), List.take_left]
 
+
+/-- At every index the chunk tag is the corresponding entry of the cursor
+sequence. -/
+theorem packbitsDecode_chunks_tags_getElem {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      chunks.length ≤ (packbitsTags input (input.size + 1) 0).length ∧
+      (∀ (i : Nat) (hi : i < chunks.length)
+        (hi' : i < (packbitsTags input (input.size + 1) 0).length),
+        (chunks[i]'hi).2 = (packbitsTags input (input.size + 1) 0)[i]'hi') := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := packbitsDecode_chunks_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, ?_, ?_⟩
+  · have hlen := congrArg List.length htake
+    simp only [List.length_map, List.length_take] at hlen
+    omega
+  · intro i hi hi'
+    have hsome : (chunks.map Prod.snd)[i]? = (packbitsTags input (input.size + 1) 0)[i]? := by
+      rw [htake, List.getElem?_take, if_pos hi]
+    rw [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi'] at hsome
+    simpa using hsome
+
 end Dng
 

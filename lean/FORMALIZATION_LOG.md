@@ -817,3 +817,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 55 (2026-12-09): pointwise PackBits tag characterization
+
+- `Proofs/PackBits.lean`: `packbitsDecode_chunks_tags_getElem` - for every
+  index, the chunk tag is the corresponding entry of `packbitsTags input
+  (input.size + 1) 0`, and the chunk list is no longer than that sequence,
+  from the take characterization.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
