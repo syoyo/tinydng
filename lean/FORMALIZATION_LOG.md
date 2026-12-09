@@ -383,3 +383,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 16 (2026-12-09): byte-input renormalising arithmetic invariant
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_code_lt_range` (renormalisation
+  multiplies both code and range by 256 and adds a byte < 256, so
+  `code < range` is preserved), `arithInputBit_code_lt_range` (the split
+  branch is the branch condition; the other uses `Nat.sub_lt_sub_right`),
+  and the fold corollary `arithInputBits_code_lt_range`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

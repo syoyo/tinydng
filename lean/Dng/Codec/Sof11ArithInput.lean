@@ -37,6 +37,20 @@ theorem arithRenorm_pos_le (st : ArithInput) (h : st.pos ≤ st.data.size) :
   · exact h
   · split <;> simp <;> omega
 
+/-- Renormalisation preserves the code-inside-range invariant. -/
+theorem arithRenorm_code_lt_range (st : ArithInput) (h : st.code < st.range) :
+    (arithRenorm st).code < (arithRenorm st).range := by
+  unfold arithRenorm
+  split
+  · exact h
+  · rename_i hsmall
+    simp only
+    have hb : (if st.pos < st.data.size then st.data[st.pos]! else (0 : UInt8)).toNat < 256 := by
+      split
+      · simpa using UInt8.toNat_lt st.data[st.pos]!
+      · simp
+    omega
+
 /-- One renormalising binary decision. -/
 def arithInputBit (p : Nat) (st : ArithInput) : Option (Bool × ArithInput) :=
   if st.range == 0 || 4096 < p then none
@@ -46,6 +60,22 @@ def arithInputBit (p : Nat) (st : ArithInput) : Option (Bool × ArithInput) :=
       if st.code < split then { st with range := split }
       else { st with range := st.range - split, code := st.code - split }
     some (st.code < split, arithRenorm st1)
+
+/-- A successful renormalising decision keeps the code inside the range. -/
+theorem arithInputBit_code_lt_range (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) (hcode : st.code < st.range) :
+    st'.code < st'.range := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact arithRenorm_code_lt_range _ hlt
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact arithRenorm_code_lt_range _ (Nat.sub_lt_sub_right (by omega) hcode)
 
 /-- Decode a list of renormalising binary decisions. -/
 def arithInputBits : List Nat → ArithInput → Option (List Bool × ArithInput)
@@ -79,6 +109,30 @@ theorem arithInputBits_length (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         simp [ih st1 bs1 st2 hr]
+
+/-- Decoding a probability list preserves the code-inside-range invariant. -/
+theorem arithInputBits_code_lt_range (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → st.code < st.range →
+      st'.code < st'.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hcode
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact hcode
+  | cons p ps ih =>
+    intro st bs st' h hcode
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact ih st1 bs1 st2 hr (arithInputBit_code_lt_range p st b st1 hb hcode)
 
 /-- End-to-end byte-input SOF11 path. -/
 def sof11DecodeBytesFromInput (w : Nat) (ps : List Nat) (st : ArithInput) :
