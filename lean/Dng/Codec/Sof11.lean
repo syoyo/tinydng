@@ -112,4 +112,39 @@ theorem sof11Scan_lt_65536 (w : Nat) (diffs : Array Int) :
   · intro v hv
     simp at hv
 
+
+/-- The predictor stays in the 16-bit range when every sample does. -/
+theorem sof11Predict_bounds (w : Nat) (samples : Array Nat) (idx : Nat)
+    (hbound : ∀ v ∈ samples, v < 65536) :
+    0 ≤ sof11Predict w samples idx ∧ sof11Predict w samples idx < 65536 := by
+  have hmem : ∀ (k : Nat), 0 ≤ (samples[k]! : Int) ∧ (samples[k]! : Int) < 65536 := by
+    intro k
+    have hlt : samples[k]! < 65536 := by
+      by_cases hk : k < samples.size
+      · rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+        rw [Array.getElem?_eq_getElem hk]
+        exact hbound _ (Array.getElem_mem hk)
+      · rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?]
+        rw [Array.getElem?_eq_none (by omega : samples.size ≤ k)]
+        show 0 < 65536
+        omega
+    constructor
+    · exact Int.natCast_nonneg _
+    · omega
+  unfold sof11Predict
+  dsimp only
+  by_cases hxy : (idx % w == 0 && idx / w == 0) = true
+  · rw [if_pos hxy]
+    omega
+  · rw [if_neg hxy]
+    by_cases hx : (idx % w == 0) = true
+    · rw [if_pos hx]
+      by_cases hy : (idx / w == 0) = true
+      · simp [hy]
+      · simp [hy]
+        exact (hmem _).2
+    · rw [if_neg hx]
+      simp [hx]
+      exact (hmem _).2
+
 end Dng

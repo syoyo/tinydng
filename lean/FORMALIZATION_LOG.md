@@ -664,3 +664,15 @@ Validation sweep after pass 14 (same day):
 - Not fixed: both would require changing model semantics (LJPEG output
   sizing / document-error policy) and their proof suites; classified here
   instead. No source change this pass.
+
+### Pass 41 (2026-12-09): SOF11 predictor bounds
+
+- `Codec/Sof11.lean`: `sof11Predict_bounds` - if every sample is below
+  65536 then `0 ≤ sof11Predict w samples idx < 65536`. The left/above
+  neighbours are `get!`-bounded (in-bounds by the hypothesis, out-of-bounds
+  by the 0 default), and the four predictor branches are closed by cases on
+  the x/y position tests. Combined with `sof11Scan_lt_65536`, every
+  reconstructed sample stays in range.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
