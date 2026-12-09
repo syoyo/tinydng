@@ -602,3 +602,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 37 (2026-12-09): pointwise chunk-tag characterization
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_getElem` - for every index `i`
+  (with the index proofs for both lists), the `i`-th chunk tag equals the
+  `i`-th entry of the idealized `lzwCodes` sequence, and the chunk list is no
+  longer than that sequence. Derived from `lzwDecode_chunk_tags_eq_take`
+  through `List.getElem?_take`/`List.getElem?_map`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
