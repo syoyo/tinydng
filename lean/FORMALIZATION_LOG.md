@@ -574,3 +574,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 34 (2026-12-09): end-to-end range upper bound
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_range_le_mul_pow`
+  - the byte-input SOF11 path satisfies
+  `st'.range ≤ st.range * 256 ^ ps.length`, via
+  `arithInputBits_range_le_mul_pow`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

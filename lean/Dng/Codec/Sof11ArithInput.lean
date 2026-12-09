@@ -579,4 +579,19 @@ theorem sof11DecodeBytesFromInput_data (w : Nat) (ps : List Nat) (st : ArithInpu
     rcases h with ⟨_, rfl⟩
     exact arithInputBits_data ps st bs st1 hb
 
+/-- The byte-input SOF11 path multiplies the range by at most 256 per
+probability. -/
+theorem sof11DecodeBytesFromInput_range_le_mul_pow (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st')) :
+    st'.range ≤ st.range * 256 ^ ps.length := by
+  unfold sof11DecodeBytesFromInput at h
+  cases hb : arithInputBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨_, rfl⟩
+    exact arithInputBits_range_le_mul_pow ps st bs st1 hb
+
 end Dng
