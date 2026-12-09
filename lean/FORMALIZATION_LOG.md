@@ -449,3 +449,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 22 (2026-12-09): byte-cursor advance bound
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_pos_succ_le` (renormalisation
+  advances the cursor by at most one byte), `arithInputBit_pos_succ_le`
+  and the fold `arithInputBits_pos_le_length` (at most one byte per
+  probability).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

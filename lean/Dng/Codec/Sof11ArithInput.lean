@@ -139,6 +139,13 @@ theorem arithRenorm_pos_mono (st : ArithInput) : st.pos ≤ (arithRenorm st).pos
   · exact Nat.le_refl _
   · split <;> simp <;> omega
 
+/-- Renormalisation advances the byte cursor by at most one byte. -/
+theorem arithRenorm_pos_succ_le (st : ArithInput) : (arithRenorm st).pos ≤ st.pos + 1 := by
+  unfold arithRenorm
+  split
+  · omega
+  · split <;> simp <;> omega
+
 /-- A successful renormalising decision never moves the byte cursor
 backwards. -/
 theorem arithInputBit_pos_mono (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
@@ -154,6 +161,23 @@ theorem arithInputBit_pos_mono (p : Nat) (st : ArithInput) (b : Bool) (st' : Ari
     · simp only [hlt, ↓reduceIte] at h
       cases h
       simpa using arithRenorm_pos_mono
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
+
+/-- A successful renormalising decision advances the byte cursor by at most
+one byte. -/
+theorem arithInputBit_pos_succ_le (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) : st'.pos ≤ st.pos + 1 := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_pos_succ_le { st with range := st.range * p / 4096 }
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_pos_succ_le
         { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
 
 /-- Decode a list of renormalising binary decisions. -/
@@ -285,6 +309,33 @@ theorem arithInputBits_pos_mono (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         exact Nat.le_trans (arithInputBit_pos_mono p st b st1 hb) (ih st1 bs1 st2 hr)
+
+/-- Decoding a probability list advances the byte cursor by at most one byte
+per probability. -/
+theorem arithInputBits_pos_le_length (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → st'.pos ≤ st.pos + ps.length := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    simp
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        have h1 := arithInputBit_pos_succ_le p st b st1 hb
+        have h2 := ih st1 bs1 st2 hr
+        simp only [List.length_cons]
+        omega
 
 /-- End-to-end byte-input SOF11 path. -/
 def sof11DecodeBytesFromInput (w : Nat) (ps : List Nat) (st : ArithInput) :
