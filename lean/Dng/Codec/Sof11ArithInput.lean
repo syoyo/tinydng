@@ -865,4 +865,62 @@ theorem arithInputBits_code_lt (ps : List Nat) :
           _ = (st.code + 1) * 256 ^ (ps.length + 1) := by
               rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
 
+
+/-- Renormalisation keeps the cursor or advances it by exactly one byte. -/
+theorem arithRenorm_pos_cases (st : ArithInput) :
+    (arithRenorm st).pos = st.pos ∨ (arithRenorm st).pos = st.pos + 1 := by
+  unfold arithRenorm
+  split
+  · exact Or.inl rfl
+  · dsimp only
+    split
+    · exact Or.inr rfl
+    · exact Or.inl rfl
+
+/-- A decision keeps the cursor or advances it by exactly one byte. -/
+theorem arithInputBit_pos_cases (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) :
+    st'.pos = st.pos ∨ st'.pos = st.pos + 1 := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_pos_cases { st with range := st.range * p / 4096 }
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_pos_cases
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
+
+/-- Decoding advances the cursor by some `k` no larger than the number of
+probabilities. -/
+theorem arithInputBits_pos_eq_add (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      ∃ k, k ≤ ps.length ∧ st'.pos = st.pos + k := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact ⟨0, by simp, by simp⟩
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have h1 := arithInputBit_pos_cases p st b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        obtain ⟨k, hk, hst⟩ := ih st1 bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        rcases h1 with h1 | h1
+        · exact ⟨k, by simp; omega, by omega⟩
+        · exact ⟨k + 1, by simp; omega, by omega⟩
+
 end Dng

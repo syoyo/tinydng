@@ -966,3 +966,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 68 (2026-12-09): exact byte-cursor cases
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_pos_cases` (the cursor is
+  unchanged or exactly one byte further), `arithInputBit_pos_cases`, and
+  `arithInputBits_pos_eq_add` (the cursor advances by some `k` bounded by the
+  number of probabilities).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
