@@ -23,6 +23,23 @@ theorem foldl_push_get_size (l : List Nat) (out : Array UInt8) (input : ByteArra
     simp [List.foldl_cons]
 
 /-- Every successful PackBits step preserves `out.size ≤ outCap` and grows `out` monotonically. -/
+theorem foldl_push_get_content (l : List Nat) (out : Array UInt8) (input : ByteArray)
+    (ip1 : Nat) :
+    (l.foldl (fun out k => out.push (input.get! (ip1 + k))) out).toList =
+      out.toList ++ l.map (fun k => input.get! (ip1 + k)) := by
+  induction l generalizing out with
+  | nil => simp
+  | cons x xs ih =>
+    simp [List.foldl_cons, ih, List.append_assoc]
+
+theorem foldl_push_const_content (l : List Nat) (out : Array UInt8) (v : UInt8) :
+    (l.foldl (fun out _ => out.push v) out).toList = out.toList ++ l.map (fun _ => v) := by
+  induction l generalizing out with
+  | nil => simp
+  | cons x xs ih =>
+    simp [List.foldl_cons, ih, List.append_assoc]
+
+
 theorem packbitsDecodeGo_size_le (input : ByteArray) (outCap : Nat) :
     ∀ (fuel ip : Nat) (out out' : Array UInt8),
       out.size ≤ outCap →
