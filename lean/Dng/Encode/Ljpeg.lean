@@ -17,13 +17,12 @@ namespace Dng
 def encCounts : Array Nat := #[0, 0, 0, 0, 0, 17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 def encSyms : Array Nat := (List.range 17).toArray
 
-def encTable : HCode := (buildLjpegH encSyms encCounts).getD { tab := #[] }
+/-- The canonical table `buildLjpegH encSyms encCounts` builds (pinned by
+`dngunit`): category `i` has the 5-bit code `i`. -/
+def encTable : HCode := { tab := (List.range 17).toArray.map (fun i => (5, i, i)) }
 
 /-- `(length, code)` of a category under the fixed table. -/
-def encCode (cat : Nat) : Nat × Nat :=
-  match encTable.tab.toList.find? (fun e => e.2.2 == cat) with
-  | some e => (e.1, e.2.1)
-  | none => (0, 0)
+def encCode (cat : Nat) : Nat × Nat := (5, cat)
 
 /-- `n`-bit MSB-first bit list of `v`. -/
 def natBitsMSB (v n : Nat) : List Bool :=
@@ -34,29 +33,35 @@ def encResidualBits (r : Int) : List Bool :=
   let (len, code) := encCode cat
   natBitsMSB code len ++ natBitsMSB (ssssBits r) cat
 
+/-- MSB-first value of a bit list. -/
+def bitsToNat (bs : List Bool) : Nat :=
+  bs.foldl (fun a b => a * 2 + (if b then 1 else 0)) 0
+
+/-- Bit `i` of a bit list, padding past the end with 1s (JPEG fill bits). -/
+def padBit (bits : List Bool) (i : Nat) : Bool := bits.getD i true
+
+/-- Byte `j`: bits `8j .. 8j+7`, MSB first. -/
+def packByte (bits : List Bool) (j : Nat) : Nat :=
+  bitsToNat ((List.range 8).map (fun i => padBit bits (8 * j + i)))
+
+/-- Pack MSB-first into bytes, padding the last byte with 1s. -/
+def packBytes (bits : List Bool) : List UInt8 :=
+  (List.range ((bits.length + 7) / 8)).map (fun j => UInt8.ofNat (packByte bits j))
+
+/-- Byte stuffing: every 0xFF is followed by 0x00. -/
+def stuffBytes : List UInt8 → List UInt8
+  | [] => []
+  | b :: bs => if b == 0xFF then b :: 0 :: stuffBytes bs else b :: stuffBytes bs
+
 /-- Pack MSB-first, pad the last byte with 1s, stuff 0xFF with 0x00. -/
-def packStuff (bits : List Bool) : ByteArray :=
-  let rec go (bs : List Bool) (acc : ByteArray) (fuel : Nat) : ByteArray :=
-    match fuel with
-    | 0 => acc
-    | fuel + 1 =>
-      if bs.isEmpty then acc
-      else
-        let chunk := bs.take 8
-        let chunk := chunk ++ List.replicate (8 - chunk.length) true
-        let byte := chunk.foldl (fun a b => a * 2 + (if b then 1 else 0)) 0
-        let acc := acc.push (UInt8.ofNat byte)
-        let acc := if byte == 0xFF then acc.push 0 else acc
-        go (bs.drop 8) acc fuel
-  go bits ByteArray.empty (bits.length + 1)
+def packStuff (bits : List Bool) : ByteArray := ⟨(stuffBytes (packBytes bits)).toArray⟩
 
 def be16 (v : Nat) : List UInt8 := [UInt8.ofNat (v / 256 % 256), UInt8.ofNat (v % 256)]
 
 /-- Encode a `w x h` single-component 16-bit image (row-major samples). -/
 def ljpegEncode (w h pred : Nat) (samples : Array Nat) : ByteArray :=
   let info : JpegInfo := { precision := 16, predictor := pred }
-  let bits := (List.range (w * h)).foldl
-    (fun acc i => acc ++ encResidualBits (ljpegResidual w info samples i)) []
+  let bits := ((List.range (w * h)).map (ljpegResidual w info samples)).flatMap encResidualBits
   let sof : List UInt8 := [(0xFF : UInt8), 0xC3] ++ be16 11 ++ [(16 : UInt8)] ++ be16 h ++ be16 w ++
     [(1 : UInt8), 1, 0x11, 0]
   let dht : List UInt8 := [(0xFF : UInt8), 0xC4] ++ be16 (2 + 1 + 16 + 17) ++ [(0x00 : UInt8)] ++

@@ -1636,3 +1636,9 @@ Validation sweep after pass 14 (same day):
   ok, `dngdiff` 33/33 (+ regions/segments), `dngencdiff` 192/192, `dngfuzz`
   seeds 1-6 x 100 per file over the LJPEG corpus + colorchart (9600
   mutants) and seed 314 default corpus: 0 divergences.
+
+## Pass 124 — encoder stream lemmas (M3 closes)
+
+- `Encode/Ljpeg.lean`: packing split into `packBytes`/`stuffBytes`; `encTable` is a literal (category i ↦ 5-bit code i), pinned by `dngunit` against `buildLjpegH encSyms encCounts`; `dngunit` also round-trips all 7 selectors.
+- `Proofs/LjpegEncode.lean`: `bitAt_packBytes` (packed bytes read back the encoder's bits), `entropyStream_go_stuffed`/`entropyStream_encoded` (destuffing recovers the packed bytes exactly), `encTable_lookup_{hit,none}`, `streamHolds_encode`, and the capstone `ljpeg_encode_decode_scan`: the decoder's scan loop over the encoder's packed bits reconstructs every sample.
+- Gate: lake build, no sorry, dngunit, dngdiff 33/33, dngencdiff 192/192.

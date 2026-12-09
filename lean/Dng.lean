@@ -37,3 +37,4 @@ import Dng.Proofs.LjpegRoundTrip
 import Dng.Proofs.LjpegEntropy
 import Dng.Encode.Ljpeg
 import Dng.Encode.Tiff
+import Dng.Proofs.LjpegEncode

@@ -2,6 +2,7 @@ import Dng
 import Dng.Codec.Unpack
 import Dng.Proofs.PackBits
 import Dng.Proofs.Lzw
+import Dng.Encode.Ljpeg
 
 /-!
 # Small executable regression suite
@@ -158,6 +159,15 @@ def main : IO UInt32 := do
     ({ data := ByteArray.mk #[7], pos := 0, range := 4096, code := 100 } : ArithInput)
   failures := failures + (← check "arithInputBit no renorm"
     (ib2.map (fun x => (x.1, x.2.range, x.2.code, x.2.pos)) == some (true, 2048, 100, 0)))
+  -- The encoder's literal Huffman table is exactly what the decoder's
+  -- canonical construction builds from the DHT the encoder emits.
+  failures := failures + (← check "encTable = buildLjpegH encSyms encCounts"
+    ((buildLjpegH encSyms encCounts).map (·.tab) == some encTable.tab))
+  -- Encoder/decoder round trip on small images, every Annex-H selector.
+  let rt := (List.range 7).all (fun p =>
+    let smp : Array Nat := #[0, 65535, 1, 32768, 32767, 7, 65534, 2, 40000, 3, 9, 65535]
+    ljpegDecodeBytes (ljpegEncode 4 3 (p + 1) smp) 4 3 1 == some (le16Bytes smp))
+  failures := failures + (← check "ljpegEncode round trip, selectors 1..7" rt)
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0
