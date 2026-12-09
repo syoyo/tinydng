@@ -1564,4 +1564,32 @@ theorem lzwDecode_chunk_tags_get!_spec {input : ByteArray} {outCap : Nat}
   · rw [htag]
     exact List.getElem_mem hi'
 
+
+/-- Pointwise get! form of the take characterization for the chunk tags. -/
+theorem lzwDecode_chunk_tags_map_get! {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < (chunks.map Prod.snd).length),
+        (chunks.map Prod.snd)[i]! =
+          (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096)[i]! := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := lzwDecode_chunk_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, fun i hi => ?_⟩
+  have hmin : i < min chunks.length
+      (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length := by
+    have h0 : i < (List.take chunks.length
+        (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096)).length := by
+      rw [← htake]
+      exact hi
+    rwa [List.length_take] at h0
+  have hlen : i < (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length :=
+    Nat.lt_of_lt_of_le hmin (Nat.min_le_right _ _)
+  have htake_i : i < (List.take chunks.length
+      (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096)).length := by
+    rw [List.length_take]
+    exact hmin
+  rw [htake, get!_eq_getElem_of_lt htake_i, get!_eq_getElem_of_lt hlen]
+  exact List.getElem_take
+
 end Dng
