@@ -1301,4 +1301,18 @@ theorem lzwDecode_chunks_length_le {input : ByteArray} {outCap : Nat} {out : Arr
   have := lzwCodes_length_le input (input.size * 8 + outCap + 16) 0 258 9 4096
   omega
 
+/-- The chunk tags are exactly the first `chunks.length` codes of the
+idealized sequence. -/
+theorem lzwDecode_chunk_tags_eq_take {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.map Prod.snd =
+        (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).take chunks.length := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := lzwDecode_chunks_codes h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  rcases hcp with ⟨t, ht⟩
+  rw [← ht, ← List.length_map (f := Prod.snd), List.take_left]
+
 end Dng
