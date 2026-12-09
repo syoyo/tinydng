@@ -1373,3 +1373,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 108 (2026-12-09): SOF11 predictor boundary structure
+
+- `Codec/Sof11.lean`: `sof11Predict_first_row` (for `idx < w` the predictor
+  is the left neighbour or the seed) and `sof11Predict_first_col` (at
+  `y * w` it is the sample above or the seed), exposing the 2D boundary
+  handling of the reconstruction.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

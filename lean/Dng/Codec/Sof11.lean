@@ -555,4 +555,29 @@ theorem sof11Predict_w_zero (samples : Array Nat) (idx : Nat) :
   | zero => simp [sof11Predict]
   | succ i => simp [sof11Predict, Nat.mod_zero, Nat.div_zero]
 
+
+/-- In the first row the predictor is the left neighbour (or the seed). -/
+theorem sof11Predict_first_row (w : Nat) (samples : Array Nat) {idx : Nat}
+    (hidx : idx < w) :
+    sof11Predict w samples idx = if idx == 0 then 128 else (samples[idx - 1]! : Int) := by
+  unfold sof11Predict
+  rw [Nat.mod_eq_of_lt hidx, Nat.div_eq_of_lt hidx]
+  by_cases h0 : idx == 0
+  · simp [h0]
+  · simp [h0]
+
+/-- In the first column the predictor is the sample above (or the seed). -/
+theorem sof11Predict_first_col (w : Nat) (hw : 0 < w) (samples : Array Nat) (y : Nat) :
+    sof11Predict w samples (y * w) =
+      if y == 0 then 128 else (samples[(y - 1) * w]! : Int) := by
+  unfold sof11Predict
+  rw [Nat.mul_mod_left, Nat.mul_div_left _ hw]
+  by_cases h0 : y == 0
+  · simp [h0]
+  · have hy : y ≠ 0 := by simpa using h0
+    have hy1 : 1 ≤ y := Nat.pos_of_ne_zero hy
+    have hidx : y * w - w = (y - 1) * w := by
+      rw [Nat.sub_mul, Nat.one_mul]
+    simp [h0, hidx]
+
 end Dng
