@@ -696,4 +696,75 @@ theorem arithInputBits_range_lt_mul_pow (ps : List Nat) :
           _ = st.range * 256 ^ (ps.length + 1) := by
               rw [Nat.mul_assoc, Nat.mul_comm 256 (256 ^ ps.length), ← Nat.pow_succ]
 
+
+/-- A renormalised range is either zero or already at least 256. -/
+theorem arithRenorm_range_eq_zero_or_ge_256 (st : ArithInput) :
+    (arithRenorm st).range = 0 ∨ 256 ≤ (arithRenorm st).range := by
+  unfold arithRenorm
+  split
+  · rename_i hge
+    exact Or.inr hge
+  · simp only
+    by_cases h : st.range = 0
+    · left
+      rw [h]
+    · right
+      have := Nat.mul_le_mul_right 256 (Nat.pos_of_ne_zero h)
+      simpa using this
+
+/-- The range after a renormalising decision is one of the two renormalised
+split pieces. -/
+theorem arithInputBit_range_cases (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) :
+    st'.range = (arithRenorm { st with range := st.range * p / 4096 }).range ∨
+    st'.range = (arithRenorm { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }).range := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact Or.inl rfl
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      exact Or.inr rfl
+
+/-- Along a decode the range is either zero or already renormalised to at
+least 256, unless nothing happened at all. -/
+theorem arithInputBits_range_eq_zero_or_ge_256_or (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') →
+      st'.range = 0 ∨ 256 ≤ st'.range ∨ st' = st := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact Or.inr (Or.inr rfl)
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      have h1 : st1.range = 0 ∨ 256 ≤ st1.range := by
+        rcases arithInputBit_range_cases p st b st1 hb with hc | hc <;> rw [hc]
+        · exact arithRenorm_range_eq_zero_or_ge_256 _
+        · exact arithRenorm_range_eq_zero_or_ge_256 _
+      cases hb2 : arithInputBits ps st1 with
+      | none => simp [hb2] at h
+      | some r =>
+        rcases r with ⟨bs1, st2⟩
+        have hih := ih st1 bs1 st2 hb2
+        simp only [hb2] at h
+        rcases h with ⟨rfl, rfl⟩
+        rcases hih with h2 | h2 | h2
+        · exact Or.inl h2
+        · exact Or.inr (Or.inl h2)
+        · subst h2
+          rcases h1 with h1 | h1
+          · exact Or.inl h1
+          · exact Or.inr (Or.inl h1)
+
 end Dng

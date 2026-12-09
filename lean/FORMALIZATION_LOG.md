@@ -892,3 +892,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 62 (2026-12-09): exact range cases for the renormalising kernel
+
+- `Codec/Sof11ArithInput.lean`: `arithRenorm_range_eq_zero_or_ge_256` (a
+  renormalised range is 0 or ≥ 256), `arithInputBit_range_cases` (the range
+  is one of the two renormalised split pieces) and
+  `arithInputBits_range_eq_zero_or_ge_256_or` (a decode's range is 0, ≥ 256,
+  or nothing happened).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
