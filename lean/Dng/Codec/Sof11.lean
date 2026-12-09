@@ -300,4 +300,19 @@ theorem sof11Scan_extract_eq (w : Nat) (diffs : Array Int) {n : Nat} (hn : n ≤
   rw [hlen] at htake
   exact htake.symm
 
+
+/-- In-bounds `get!` is `getElem`. -/
+private theorem get!_eq_getElem_of_lt {α : Type} [Inhabited α] {a : Array α} {i : Nat}
+    (h : i < a.size) : a[i]! = a[i] := by
+  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h]
+  rfl
+
+/-- In-bounds element characterization of the SOF11 scan. -/
+theorem sof11Scan_getElem (w : Nat) (diffs : Array Int) {i : Nat} (hi : i < diffs.size) :
+    (sof11Scan w diffs)[i]'(by rw [sof11Scan_size]; exact hi) =
+      sof11Pixel w (sof11Scan w (diffs.extract 0 i)) i (diffs.getD i 0) := by
+  have hsize : (sof11Scan w diffs).size = diffs.size := sof11Scan_size w diffs
+  rw [← get!_eq_getElem_of_lt (a := sof11Scan w diffs) (i := i) (by rw [hsize]; exact hi)]
+  exact sof11Scan_get! w diffs hi
+
 end Dng

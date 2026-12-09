@@ -699,3 +699,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 44 (2026-12-09): SOF11 scan in-bounds getElem characterization
+
+- `Codec/Sof11.lean`: `sof11Scan_getElem` - for `i < diffs.size`,
+  `(sof11Scan w diffs)[i] = sof11Pixel w (sof11Scan w (diffs.extract 0 i)) i
+  (diffs.getD i 0)`, from the `get!` form and `get!_eq_getElem_of_lt`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
