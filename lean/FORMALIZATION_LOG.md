@@ -1405,3 +1405,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 111 (2026-12-09): LJPEG output words survive to the result
+
+- `Proofs/Ljpeg.lean`: `ljpegLoop_trace_survives` - a word written at step `i`
+  (any `k < 2i + 2`) is unchanged by all later steps, so the final result's
+  buffer at those indices equals the state after step `i + 1`. Together with
+  `ljpegLoop_trace_huff` this ties each step's output words to its Huffman
+  symbol. The direct combined corollary still needs a buffer-size invariant.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -465,6 +465,40 @@ theorem ljpegStep_frame (w : Nat) (info : JpegInfo) (tbl : HCode)
   rw [Array.getElem!_set!_ne _ (idx * 2 + 1) k _ (by omega),
     Array.getElem!_set!_ne _ (idx * 2) k _ (by omega)]
 
+/-- Words written at step `i` survive to the final result: later steps only
+write their own indices. -/
+theorem ljpegLoop_trace_survives (w : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (total : Nat)
+    (init r : Array Nat × Array UInt8 × Nat)
+    (h : forIn (List.range total) init (fun idx s => ljpegStep w info tbl ent idx s) = some r) :
+    ∃ ss : List (Array Nat × Array UInt8 × Nat),
+      ss.length = total + 1 ∧ ss.head? = some init ∧ ss.getLast? = some r ∧
+      ∀ i, i < total → ∀ k, k < 2 * i + 2 → r.2.1[k]! = ss[i + 1]!.2.1[k]! := by
+  obtain ⟨ss, hlen, hhead, hlast, hstep⟩ := ljpegLoop_trace w info tbl ent total init r h
+  refine ⟨ss, hlen, hhead, hlast, fun i hi k hk => ?_⟩
+  have hsurv : ∀ d, i + 1 + d ≤ total →
+      ss[i + 1 + d]!.2.1[k]! = ss[i + 1]!.2.1[k]! := by
+    intro d
+    induction d with
+    | zero => intro _; rfl
+    | succ d ihd =>
+      intro hle
+      have hs := hstep (i + 1 + d) (by omega)
+      have hf := ljpegStep_frame w info tbl ent (i + 1 + d)
+        ss[i + 1 + d]! ss[i + 1 + d + 1]! hs (k := k) (by omega) (by omega)
+      rw [show i + 1 + (d + 1) = i + 1 + d + 1 from by omega]
+      rw [hf, ihd (by omega)]
+  have hq : ss[total]? = some r := by
+    have h1 := hlast
+    rw [List.getLast?_eq_getElem?] at h1
+    rwa [show ss.length - 1 = total by omega] at h1
+  have hsst : ss[total]! = r := by
+    rw [LawfulGetElem.getElem!_def, hq]
+  have hfin := hsurv (total - (i + 1)) (by omega)
+  rw [show i + 1 + (total - (i + 1)) = total from by omega] at hfin
+  rw [← hsst]
+  exact hfin
+
 /-- Baseline / progressive / arithmetic SOF markers are not lossless SOF3:
 the model's `ljpegDecodeBytes` rejects a stream that starts with SOI + SOF0. -/
 theorem ljpegDecodeBytes_rejects_sof0 :
