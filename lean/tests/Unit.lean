@@ -1,5 +1,6 @@
 import Dng
 import Dng.Codec.Unpack
+import Dng.Proofs.PackBits
 
 /-!
 # Small executable regression suite
@@ -80,6 +81,23 @@ def main : IO UInt32 := do
   let p16be := unpackBlock (ByteArray.mk #[0x12, 0x34]) 1 1 1 16 true false
   failures := failures + (← check "bps16 be"
     (p16be.toList == [0x34, 0x12]))
+  -- SOF11 scan: first sample is the 128 seed, byte pair is little endian.
+  let s11 := sof11Scan 4 (Array.mk ([0, 0, 0, 0] : List Int))
+  failures := failures + (← check "sof11Scan samples"
+    (s11.toList == [128, 128, 128, 128]))
+  let b11 := sof11ScanBytes 4 (Array.mk ([0, 0, 0, 0] : List Int))
+  failures := failures + (← check "sof11ScanBytes pairs"
+    (b11.toList == [128, 0, 128, 0, 128, 0, 128, 0]))
+  -- PackBits: literal packet then a repeat packet.
+  let pb := packbitsDecode (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]) 16
+  failures := failures + (← check "packbits literal+repeat"
+    (pb == some (#[10, 11, 12, 7, 7, 7] : Array UInt8)))
+  failures := failures + (← check "packbits packet"
+    (packbitsPacket (ByteArray.mk #[2, 10, 11, 12]) 0 == ([10, 11, 12] : List UInt8)))
+  -- LZW: a root code expands to its single byte.
+  failures := failures + (← check "lzwExpand root"
+    (lzwExpand (Array.replicate 4096 0) (Array.replicate 4096 0) 5 ==
+      some (#[5] : Array UInt8)))
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0

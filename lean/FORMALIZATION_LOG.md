@@ -1005,3 +1005,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 72 (2026-12-09): executable regression checks for the new specs
+
+- `tests/Unit.lean` (dngunit): concrete checks pinning the new specs -
+  `sof11Scan` seed samples `[128, 128, 128, 128]`, their little-endian byte
+  pairs, PackBits literal+repeat decode and `packbitsPacket`, and a root-code
+  `lzwExpand`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed (new checks included), `dngdiff` 1/1
+  colorchart and 11/11 generated corpus images matched.
