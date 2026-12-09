@@ -113,5 +113,55 @@ theorem packbitsDecode_size_le {input : ByteArray} {outCap : Nat} {out : Array U
     out.size ≤ outCap := by
   exact (packbitsDecodeGo_size_le input outCap (input.size + 1) 0 #[] out (Nat.zero_le _) h).2
 
+/-- The PackBits decoder only appends to its output buffer. -/
+theorem packbitsDecodeGo_prefix (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel ip : Nat) (out out' : Array UInt8),
+      packbitsDecodeGo input outCap fuel ip out = some out' →
+      ∃ l, out'.toList = out.toList ++ l := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip out out' h
+    simp [packbitsDecodeGo] at h
+    subst h
+    exact ⟨[], by simp⟩
+  | succ f ih =>
+    intro ip out out' h
+    unfold packbitsDecodeGo at h
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceDIte] at h
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte] at h
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            obtain ⟨l, hl⟩ := ih _ _ out' h
+            exact ⟨_, by rw [hl, foldl_push_get_content, List.append_assoc]⟩
+        · simp only [hn, ↓reduceIte] at h
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte] at h
+            exact ih _ out out' h
+          · simp only [hnoop, Bool.false_eq_true, ↓reduceIte] at h
+            split at h
+            · contradiction
+            · rename_i hguard
+              obtain ⟨l, hl⟩ := ih _ _ out' h
+              exact ⟨_, by rw [hl, foldl_push_const_content, List.append_assoc]⟩
+      · simp only [h128, ↓reduceIte, Int.sub_zero] at h
+        by_cases hn : ((input.get! ip).toNat : Int) ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            obtain ⟨l, hl⟩ := ih _ _ out' h
+            exact ⟨_, by rw [hl, foldl_push_get_content, List.append_assoc]⟩
+        · exact absurd (Int.natCast_nonneg _) hn
+    · simp only [hip, ↓reduceDIte, Option.some.injEq] at h
+      subst h
+      exact ⟨[], by simp⟩
+
+
 end Dng
 
