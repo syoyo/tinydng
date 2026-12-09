@@ -147,4 +147,141 @@ theorem sof11Predict_bounds (w : Nat) (samples : Array Nat) (idx : Nat)
       simp [hx]
       exact (hmem _).2
 
+
+private def sstep (w : Nat) (diffs : Array Int) (a : Array Nat) (i : Nat) : Array Nat :=
+  a.push (sof11Pixel w a i (diffs.getD i 0))
+
+private theorem sstep_eq (w : Nat) (d : Array Int) (a : Array Nat) (i : Nat) :
+    sstep w d a i = a.push (sof11Pixel w a i (d.getD i 0)) := rfl
+
+private theorem scan_eq (w : Nat) (diffs : Array Int) :
+    sof11Scan w diffs = (List.range diffs.size).foldl (sstep w diffs) #[] := rfl
+
+private theorem state_size (w : Nat) (diffs : Array Int) (n : Nat) :
+    ((List.range n).foldl (sstep w diffs) #[]).size = n := by
+  show ((List.range n).foldl
+    (fun a i => a.push (sof11Pixel w a i (diffs.getD i 0))) #[]).size = n
+  rw [foldl_push_size]
+  simp [List.length_range]
+
+private theorem get!_eq_of_getElem?_eq {s1 s2 : Array Nat} {j : Nat}
+    (h : s1[j]? = s2[j]?) : s1[j]! = s2[j]! := by
+  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, h,
+    ← Array.getD_eq_getD_getElem?, ← Array.getElem!_eq_getD]
+
+private theorem predict_eq_of_prefix {s1 s2 : Array Nat} {idx : Nat}
+    (h : ∀ j, j < idx → s1[j]? = s2[j]?) :
+    sof11Predict w s1 idx = sof11Predict w s2 idx := by
+  have hleft : ∀ (hx : ¬ (idx % w == 0) = true),
+      s1[idx - 1]! = s2[idx - 1]! := fun hx => by
+    have hpos : 0 < idx := by
+      rcases Nat.eq_zero_or_pos idx with h0 | h0
+      · subst h0; simp at hx
+      · exact h0
+    exact get!_eq_of_getElem?_eq (h (idx - 1) (by omega))
+  have habove : ∀ (hy : ¬ (idx / w == 0) = true),
+      s1[idx - w]! = s2[idx - w]! := fun hy => by
+    have hge : w ≤ idx := by
+      rcases Nat.lt_or_ge idx w with hlt | hge
+      · exfalso
+        have h0 : idx / w = 0 := Nat.div_eq_of_lt hlt
+        rw [h0] at hy
+        simp at hy
+      · exact hge
+    have hw : 0 < w := by
+      rcases Nat.eq_zero_or_pos w with h0 | h0
+      · subst h0; simp at hy
+      · exact h0
+    exact get!_eq_of_getElem?_eq (h (idx - w) (by omega))
+  unfold sof11Predict
+  dsimp only
+  by_cases hxy : (idx % w == 0 && idx / w == 0) = true
+  · simp [hxy]
+  · by_cases hx : (idx % w == 0) = true
+    · by_cases hy : (idx / w == 0) = true
+      · simp [hxy, hx, hy]
+      · simp [hxy, hx, hy]
+        rw [habove hy]
+    · by_cases hy : (idx / w == 0) = true
+      · simp [hxy, hx, hy]
+        rw [hleft hx]
+      · simp [hxy, hx, hy]
+        rw [hleft hx]
+
+private theorem fold_agree (w : Nat) :
+    ∀ (d1 d2 : Array Int) (n : Nat), (∀ j, j < n → d1.getD j 0 = d2.getD j 0) →
+      (List.range n).foldl (sstep w d1) #[] = (List.range n).foldl (sstep w d2) #[] := by
+  intro d1 d2 n
+  induction n with
+  | zero => intro _; rfl
+  | succ n ih =>
+    intro h
+    rw [List.range_succ, List.foldl_append, List.foldl_append,
+      ih (fun j hj => h j (by omega))]
+    simp only [List.foldl_cons, List.foldl_nil, sstep_eq, h n (by omega)]
+
+private theorem fold_prefix (w : Nat) (diffs : Array Int) :
+    ∀ (l : List Nat) (a : Array Nat),
+      a.toList <+: (l.foldl (sstep w diffs) a).toList := by
+  intro l
+  induction l with
+  | nil => intro a; simp
+  | cons x xs ih =>
+    intro a
+    simp only [List.foldl_cons]
+    have h1 : a.toList <+: (a.push (sof11Pixel w a x (diffs.getD x 0))).toList := by
+      rw [Array.toList_push]
+      exact List.prefix_append _ _
+    exact h1.trans (ih _)
+
+private theorem fold_prefix_range (w : Nat) (diffs : Array Int) {n m : Nat} (h : n ≤ m) :
+    ((List.range n).foldl (sstep w diffs) #[]).toList <+:
+      ((List.range m).foldl (sstep w diffs) #[]).toList := by
+  have hm : m = n + (m - n) := by omega
+  rw [hm, List.range_add, List.foldl_append]
+  exact fold_prefix w diffs _ _
+
+private theorem get!_eq_of_prefix {a b : Array Nat} (h : a.toList <+: b.toList)
+    {i : Nat} (hi : i < a.size) : b[i]! = a[i]! := by
+  have hb : i < b.size := by
+    have hle := List.IsPrefix.length_le h
+    simp only [Array.length_toList] at hle
+    omega
+  rw [Array.getElem!_eq_getD, Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?,
+    Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem hb, Array.getElem?_eq_getElem hi]
+  simp only [Option.getD_some]
+  rw [← Array.getElem_toList (h := by simpa using hb),
+    ← Array.getElem_toList (h := by simpa using hi)]
+  exact (List.IsPrefix.getElem h (by simpa using hi)).symm
+
+/-- The decoder state before index `n` is the scan of the first `n`
+differentials. -/
+theorem sof11Scan_extract (w : Nat) (diffs : Array Int) {n : Nat} (hn : n ≤ diffs.size) :
+    (List.range n).foldl (sstep w diffs) #[] = sof11Scan w (diffs.extract 0 n) := by
+  rw [scan_eq]
+  rw [show (diffs.extract 0 n).size = n from by rw [Array.size_extract]; omega]
+  exact (fold_agree w diffs (diffs.extract 0 n) n (fun j hj => by
+    have hq : (diffs.extract 0 n)[j]? = diffs[j]? := by
+      rw [Array.getElem?_extract, if_pos (by omega : j < min n diffs.size - 0)]
+      simp
+    rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, hq]))
+
+/-- Element characterization of the SOF11 scan: the value at index `i` is the
+pixel computed from the scan of the first `i` differentials. -/
+theorem sof11Scan_get! (w : Nat) (diffs : Array Int) {i : Nat} (hi : i < diffs.size) :
+    (sof11Scan w diffs)[i]! =
+      sof11Pixel w (sof11Scan w (diffs.extract 0 i)) i (diffs.getD i 0) := by
+  have hstate : (List.range i).foldl (sstep w diffs) #[] =
+      sof11Scan w (diffs.extract 0 i) := sof11Scan_extract w diffs (by omega)
+  have hS : (sof11Scan w (diffs.extract 0 i)).size = i := by
+    rw [sof11Scan_size, Array.size_extract]
+    omega
+  have hpre := fold_prefix_range w diffs (n := i + 1) (m := diffs.size) (by omega)
+  have hget := get!_eq_of_prefix hpre (i := i) (by rw [state_size]; omega)
+  rw [scan_eq, hget, List.range_succ, List.foldl_append, hstate]
+  simp only [List.foldl_cons, List.foldl_nil, sstep_eq]
+  rw [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_push,
+    if_pos (by rw [hS])]
+  rfl
+
 end Dng

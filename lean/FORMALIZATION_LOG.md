@@ -676,3 +676,16 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 42 (2026-12-09): SOF11 scan element characterization
+
+- `Codec/Sof11.lean`: `sof11Scan_get!` - for `i < diffs.size`,
+  `(sof11Scan w diffs)[i]! = sof11Pixel w (sof11Scan w (diffs.extract 0 i)) i
+  (diffs.getD i 0)`. Supporting lemmas: `predict_eq_of_prefix` (the predictor
+  depends only on samples below the index), `fold_agree` (folds over equal
+  prefixes agree), `fold_prefix`/`fold_prefix_range` (the fold state is a
+  list prefix), `get!_eq_of_prefix`, and `sof11Scan_extract` (the state
+  before index `i` is the scan of the first `i` differentials).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
