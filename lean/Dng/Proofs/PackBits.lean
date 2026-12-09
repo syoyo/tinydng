@@ -411,5 +411,15 @@ theorem packbitsDecode_spec {input : ByteArray} {outCap : Nat} {out : Array UInt
   obtain ⟨l, hl, hpre⟩ := packbitsDecodeGo_spec input outCap _ 0 #[] out h
   exact ⟨l, by simpa using hl, hpre⟩
 
+/-- Every byte emitted by the public PackBits decoder is an input byte. -/
+theorem packbitsDecode_mem {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) (v : UInt8) (hv : v ∈ out.toList) :
+    ∃ j, j < input.size ∧ input.get! j = v := by
+  unfold packbitsDecode at h
+  rcases packbitsDecodeGo_mem input outCap _ 0 #[] out h v hv with hv' | hv'
+  · simp at hv'
+  · exact hv'
+
+
 end Dng
 
