@@ -528,5 +528,192 @@ theorem packbitsDecode_chunks {input : ByteArray} {outCap : Nat} {out : Array UI
   obtain ⟨chunks, hc1, hc2⟩ := packbitsDecodeGo_chunks input outCap _ 0 #[] out h
   exact ⟨chunks, by simpa using hc1, hc2⟩
 
+
+/-- Packet starts visited by the decoder, skipping no-op packets (which emit
+no chunk), mirroring the byte cursor. -/
+def packbitsTags (input : ByteArray) : Nat → Nat → List Nat
+  | 0, _ => []
+  | fuel + 1, ip =>
+    if ip < input.size then
+      let b := input.get! ip
+      let n : Int := (b.toNat : Int) - (if b.toNat ≥ 128 then 256 else 0)
+      if n ≥ 0 then ip :: packbitsTags input fuel (ip + 1 + (n.toNat + 1))
+      else if b.toNat == 128 then packbitsTags input fuel (ip + 1)
+      else ip :: packbitsTags input fuel (ip + 2)
+    else []
+
+theorem packbitsDecodeGo_tags (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel ip : Nat) (out out' : Array UInt8),
+      packbitsDecodeGo input outCap fuel ip out = some out' →
+      ∃ chunks : List (List UInt8 × Nat),
+        out'.toList = out.toList ++ (chunks.map Prod.fst).flatten ∧
+        (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+        (chunks.map Prod.snd) <+: packbitsTags input fuel ip := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro ip out out' h
+    simp [packbitsDecodeGo] at h
+    subst h
+    exact ⟨[], by simp, fun p hp => absurd hp (by simp), List.nil_prefix⟩
+  | succ f ih =>
+    intro ip out out' h
+    unfold packbitsDecodeGo at h
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceDIte] at h
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte] at h
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            obtain ⟨chunks, hc1, hc2, hcp⟩ := ih _ _ out' h
+            refine ⟨((List.range ((((input.get! ip).toNat : Int) - 256).toNat + 1)).map
+                (fun k => input.get! (ip + 1 + k)), ip) :: chunks, ?_, ?_, ?_⟩
+            · rw [hc1, foldl_push_get_content, List.append_assoc]; rfl
+            · intro p hp
+              rcases List.mem_cons.mp hp with rfl | hp
+              · show (List.range ((((input.get! ip).toNat : Int) - 256).toNat + 1)).map
+                    (fun k => input.get! (ip + 1 + k)) = packbitsPacket input ip
+                rw [packbitsPacket]
+                simp only [hip, h128, ↓reduceIte]
+                rw [if_pos hn]
+              · exact hc2 p hp
+            · rw [List.map_cons]
+              have hgoal : packbitsTags input (f + 1) ip =
+                  ip :: packbitsTags input f
+                    (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1)) := by
+                rw [packbitsTags]
+                simp only [hip, h128, ↓reduceIte]
+                rw [if_pos hn]
+              rw [hgoal]
+              exact List.cons_prefix_cons.mpr ⟨rfl, hcp⟩
+        · simp only [hn, ↓reduceIte] at h
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte] at h
+            have hres := ih _ out out' h
+            have hgoal : packbitsTags input (f + 1) ip = packbitsTags input f (ip + 1) := by
+              rw [packbitsTags]
+              simp only [hip, h128, ↓reduceIte]
+              rw [if_neg hn, if_pos hnoop]
+            simpa [hgoal] using hres
+          · simp only [hnoop, Bool.false_eq_true, ↓reduceIte] at h
+            split at h
+            · contradiction
+            · rename_i hguard
+              obtain ⟨chunks, hc1, hc2, hcp⟩ := ih _ _ out' h
+              refine ⟨(List.replicate (1 - (((input.get! ip).toNat : Int) - 256)).toNat
+                  (input.get! (ip + 1)), ip) :: chunks, ?_, ?_, ?_⟩
+              · rw [hc1, foldl_push_const_content, range_map_const, List.append_assoc]; rfl
+              · intro p hp
+                rcases List.mem_cons.mp hp with rfl | hp
+                · show List.replicate (1 - (((input.get! ip).toNat : Int) - 256)).toNat
+                      (input.get! (ip + 1)) = packbitsPacket input ip
+                  rw [packbitsPacket]
+                  simp only [hip, h128, ↓reduceIte]
+                  rw [if_neg hn, if_neg hnoop]
+                · exact hc2 p hp
+              · rw [List.map_cons]
+                have hgoal : packbitsTags input (f + 1) ip =
+                    ip :: packbitsTags input f (ip + 2) := by
+                  rw [packbitsTags]
+                  simp only [hip, h128, ↓reduceIte]
+                  rw [if_neg hn, if_neg hnoop]
+                rw [hgoal]
+                exact List.cons_prefix_cons.mpr ⟨rfl, hcp⟩
+      · simp only [h128, ↓reduceIte, Int.sub_zero] at h
+        by_cases hn : ((input.get! ip).toNat : Int) ≥ 0
+        · simp only [hn, ↓reduceIte] at h
+          split at h
+          · contradiction
+          · rename_i hguard
+            obtain ⟨chunks, hc1, hc2, hcp⟩ := ih _ _ out' h
+            refine ⟨((List.range (((input.get! ip).toNat : Int).toNat + 1)).map
+                (fun k => input.get! (ip + 1 + k)), ip) :: chunks, ?_, ?_, ?_⟩
+            · rw [hc1, foldl_push_get_content, List.append_assoc]; rfl
+            · intro p hp
+              rcases List.mem_cons.mp hp with rfl | hp
+              · show (List.range (((input.get! ip).toNat : Int).toNat + 1)).map
+                    (fun k => input.get! (ip + 1 + k)) = packbitsPacket input ip
+                rw [packbitsPacket]
+                simp only [hip, h128, ↓reduceIte]
+                rw [if_pos (by omega : ((input.get! ip).toNat : Int) - 0 ≥ 0)]
+                rw [Int.sub_zero]
+              · exact hc2 p hp
+            · rw [List.map_cons]
+              have hgoal : packbitsTags input (f + 1) ip =
+                  ip :: packbitsTags input f
+                    (ip + 1 + (((input.get! ip).toNat : Int).toNat + 1)) := by
+                rw [packbitsTags]
+                simp only [hip, h128, ↓reduceIte]
+                rw [if_pos (by omega : ((input.get! ip).toNat : Int) - 0 ≥ 0)]
+                rw [Int.sub_zero]
+              rw [hgoal]
+              exact List.cons_prefix_cons.mpr ⟨rfl, hcp⟩
+        · exact absurd (Int.natCast_nonneg _) hn
+    · simp only [hip, ↓reduceDIte, Option.some.injEq] at h
+      subst h
+      exact ⟨[], by simp, fun p hp => absurd hp (by simp), by simp [packbitsTags, hip]⟩
+
+theorem packbitsTags_lt (input : ByteArray) :
+    ∀ (fuel ip t : Nat), t ∈ packbitsTags input fuel ip → t < input.size := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip t ht; simp [packbitsTags] at ht
+  | succ f ih =>
+    intro ip t ht
+    rw [packbitsTags] at ht
+    by_cases hip : ip < input.size
+    · rw [if_pos hip] at ht
+      dsimp only at ht
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128] at ht
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn] at ht
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact hip
+          · exact ih _ _ ht
+        · rw [if_neg hn] at ht
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop] at ht
+            exact ih _ _ ht
+          · rw [if_neg hnoop] at ht
+            rcases List.mem_cons.mp ht with rfl | ht
+            · exact hip
+            · exact ih _ _ ht
+      · rw [if_neg h128] at ht
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn] at ht
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hip
+        · exact ih _ _ ht
+    · rw [if_neg hip] at ht
+      simp at ht
+
+
+/-- The public PackBits decoder's packet tags follow the cursor sequence. -/
+theorem packbitsDecode_chunks_tags {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      (chunks.map Prod.snd) <+: packbitsTags input (input.size + 1) 0 := by
+  unfold packbitsDecode at h
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecodeGo_tags input outCap _ 0 #[] out h
+  exact ⟨chunks, by simpa using hc1, hc2, hcp⟩
+
+/-- Every packet tag of the public PackBits decoder is a start below the
+input size. -/
+theorem packbitsDecode_chunks_tags_lt {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      (∀ p ∈ chunks, p.2 < input.size) := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecode_chunks_tags h
+  exact ⟨chunks, hc1, hc2, fun p hp => by
+    exact packbitsTags_lt input _ _ _ (List.IsPrefix.mem (List.mem_map.mpr ⟨p, hp, rfl⟩) hcp)⟩
+
 end Dng
 

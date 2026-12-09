@@ -774,3 +774,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 51 (2026-12-09): PackBits packet-tag chain
+
+- `Proofs/PackBits.lean`: `packbitsTags` mirrors the packet cursor (no-op
+  packets are skipped because they emit no chunk);
+  `packbitsDecodeGo_tags` proves the chunk tags are a prefix of it;
+  `packbitsTags_lt` bounds every tag by `input.size`; the public wrappers
+  `packbitsDecode_chunks_tags` and `packbitsDecode_chunks_tags_lt` state the
+  chain for a full decode.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
