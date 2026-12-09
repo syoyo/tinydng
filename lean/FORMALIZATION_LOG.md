@@ -322,7 +322,8 @@ bash tests/check_no_sorry.sh
   `lzwExpand_kwkwk`, `chunkOk_kwkwk` (dropped when the tagged spec was
   weakened to `prev`) and the LZW byte-provenance wrapper
   `lzwDecode_mem_chunk`.
-- `lzwDecode_go_chunks_inv` / `lzwDecode_chunks_inv`: the chunk spec now
+- the threaded chunk spec (later strengthened to
+  `lzwDecode_go_chunks_codes` / `lzwDecode_chunks_codes`): it now
   threads `LzwInv nextCode prev pfx` and `sfx.size = 4096` through the loop.
   - clear code: `lzwInv_reset`;
   - initial-code branch: `prev := code` with `code < 256` keeps the
@@ -339,3 +340,21 @@ bash tests/check_no_sorry.sh
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart image and 11/11
   generated corpus images matched.
+
+### Pass 14 (2026-12-09): LZW code-sequence tie and PackBits packet provenance
+
+- `Proofs/Lzw.lean`: `lzwCodes` mirrors the decoder cursor (bit position,
+  dictionary size, code width, previous code) and ignores the output buffer;
+  `lzwDecode_go_chunks_codes` strengthens the threaded chunk spec with
+  `codeSize ≤ 12` and proves the chunk-tag sequence is a prefix of
+  `lzwCodes`. With the code-width bound, the KwKwK chunk is always tagged
+  `nextCode` (the full-dictionary case would need a read code 4096, which a
+  ≤12-bit read cannot produce), so `chunkOk_kwkwk` applies in every
+  surviving KwKwK branch. `lzwDecode_chunks_codes` is the public wrapper.
+- `Proofs/PackBits.lean`: `packbitsPacket` is the per-packet emission and
+  `PacketOk` says a chunk is exactly one packet's bytes;
+  `packbitsDecodeGo_chunks` / `packbitsDecode_chunks` prove the output is a
+  concatenation of such packet chunks, each tagged with its input position.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -12,7 +12,7 @@ PackBits refinement (`packbitsDecode_spec`), and LZW output/chunk specs
 
 ## Done: LzwInv-threaded LZW chunk theorem
 
-Status: complete. `lzwDecode_go_chunks_inv` / `lzwDecode_chunks_inv` in
+Status: complete. `lzwDecode_go_chunks_codes` / `lzwDecode_chunks_codes` in
 `lean/Dng/Proofs/Lzw.lean` thread `LzwInv nextCode prev pfx` and
 `sfx.size = 4096` through the loop; the KwKwK chunk is tagged `nextCode`
 in the dictionary-update branch (`chunkOk_kwkwk`) and `prev` when the
@@ -89,5 +89,9 @@ updated per branch and the `ih` call arity/order re-aligned.
 - PackBits: byte-provenance corollary at the packet level (public wrapper
   done: `packbitsDecode_mem`).
 - LZW: tie the chunk code sequence to the codes read from the bit stream
-  (needs a code-sequence spec mirroring the decoder's cursor).
+  (needs a code-sequence spec mirroring the decoder's cursor). **Done:**
+  `lzwCodes` mirrors the cursor and
+  `lzwDecode_go_chunks_codes` proves the chunk-tag sequence is a prefix of
+  it, with `codeSize ≤ 12` threaded and every KwKwK chunk tagged
+  `nextCode`.
 - Any new decode/metadata specs suggested by `FORMALIZATION_LOG.md`.

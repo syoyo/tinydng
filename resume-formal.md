@@ -6,7 +6,7 @@ Last updated: 2026-12-09 (pass 14)
 opcode invariants, predictor value specs, scatter addressing spec, decode value
 specs through decodeImage_get, the segment-disjointness chain, PackBits
 refinement, LZW output/chunk specs, and the `LzwInv`-threaded chunk spec
-`lzwDecode_go_chunks_inv`/`lzwDecode_chunks_inv`).
+`lzwDecode_go_chunks_codes`/`lzwDecode_chunks_codes`).
 
 In the threaded spec the KwKwK chunk is tagged with `nextCode` whenever the
 dictionary is updated (`chunkOk_kwkwk`); when the dictionary is full the code
