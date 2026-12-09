@@ -1088,3 +1088,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 80 (2026-12-09): PackBits tag interval
+
+- `Proofs/PackBits.lean`: `packbitsTags_get!_lt` (every cursor entry is
+  below `input.size`) and `packbitsTags_get!_interval` (the `j`-th entry
+  lies in `[ip + 2j, input.size)`), combining the gap lemma with the bound.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

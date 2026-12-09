@@ -1083,6 +1083,21 @@ theorem packbitsTags_get!_ge (input : ByteArray) :
     · rw [if_neg hip] at hj
       simp at hj
 
+theorem packbitsTags_get!_lt (input : ByteArray) :
+    ∀ (fuel ip j : Nat), j < (packbitsTags input fuel ip).length →
+      (packbitsTags input fuel ip)[j]! < input.size := by
+  intro fuel ip j hj
+  rw [list_get!_eq_getElem hj]
+  exact packbitsTags_lt input fuel ip _ (List.getElem_mem hj)
+
+/-- Every cursor entry lies in `[ip + 2j, input.size)`. -/
+theorem packbitsTags_get!_interval (input : ByteArray) :
+    ∀ (fuel ip j : Nat), j < (packbitsTags input fuel ip).length →
+      ip + 2 * j ≤ (packbitsTags input fuel ip)[j]! ∧
+        (packbitsTags input fuel ip)[j]! < input.size := by
+  intro fuel ip j hj
+  exact ⟨packbitsTags_get!_ge input fuel ip j hj, packbitsTags_get!_lt input fuel ip j hj⟩
+
 theorem packbitsTags_length_le_half (input : ByteArray) (fuel ip : Nat) :
     2 * (packbitsTags input fuel ip).length ≤ input.size + 1 := by
   by_cases hlen : (packbitsTags input fuel ip).length = 0
