@@ -87,6 +87,11 @@ def main : IO UInt32 := do
   failures := failures + (← check "sof11Scan samples"
     (s11.toList == [128, 128, 128, 128]))
   let b11 := sof11ScanBytes 4 (Array.mk ([0, 0, 0, 0] : List Int))
+  let s4 : Array Nat := Array.mk [10, 20, 30, 40, 50, 60]
+  failures := failures + (← check "sof11Predict seed" (sof11Predict 4 s4 0 == 128))
+  failures := failures + (← check "sof11Predict first row" (sof11Predict 4 s4 1 == 10))
+  failures := failures + (← check "sof11Predict first col" (sof11Predict 4 s4 4 == 10))
+  failures := failures + (← check "sof11Predict interior" (sof11Predict 4 s4 5 == 50))
   failures := failures + (← check "sof11ScanBytes pairs"
     (b11.toList == [128, 0, 128, 0, 128, 0, 128, 0]))
   -- PackBits: literal packet then a repeat packet.

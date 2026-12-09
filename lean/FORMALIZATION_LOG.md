@@ -1430,3 +1430,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 113 (2026-12-09): dngunit pins for the SOF11 predictor boundaries
+
+- `tests/Unit.lean`: pins for `sof11Predict` on a 4-wide sample array - the
+  seed at 0, first-row (left), first-column (above) and interior (left)
+  cases.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
