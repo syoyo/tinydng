@@ -2158,4 +2158,34 @@ theorem segs_hdisj {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : 
        exact hne (hs1.trans hs2.symm)))
 
 
+/-- Retirement wrapper: the `hdisj` hypothesis of `decodeImage_get` follows
+from the segment provenance (`img.segments = segs`), the dispatch result and
+the per-layout disjointness lemmas. -/
+theorem img_hdisj {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD} {img : ImageInfo}
+    {w h spp : Nat} {planar : UInt16} {segs : Array Segment}
+    (hsegs : img.segments = segs)
+    (hd : buildSegmentsDispatch doc ifdIndex st img w h spp planar = .ok segs)
+    (hstrip : ∀ (rows : Nat) (segs' : Array Segment),
+      buildStripSegments doc ifdIndex st img h rows spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i))
+    (htile : ∀ (segs' : Array Segment),
+      buildTileSegments doc ifdIndex st img w h spp planar = .ok segs' →
+      ∀ s1 ∈ segs'.toList, ∀ s2 ∈ segs'.toList, s1 ≠ s2 → ∀ i,
+        Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+        ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+          img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i)) :
+    ∀ s1 ∈ img.segments.toList, ∀ s2 ∈ img.segments.toList, s1 ≠ s2 → ∀ i,
+      Nonempty (SegOwns s1 (planeSelF img s1) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) →
+      ¬ Nonempty (SegOwns s2 (planeSelF img s2) img.width.toNat img.height.toNat
+        img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) i) := by
+  rw [hsegs]
+  exact segs_hdisj hd hstrip htile
+
+
 end Dng
