@@ -411,4 +411,94 @@ theorem foldl_push_array_toList (s : Array UInt8) (out : Array UInt8) :
   exact h s.toList out
 
 
+/-- The LZW decoder only appends to its output buffer. -/
+theorem lzwDecode_go_prefix (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat)
+      (out : Array UInt8) (pfx : Array Nat) (sfx : Array UInt8) (out' : Array UInt8),
+      lzwDecode.go input outCap fuel bitpos nextCode codeSize prev out pfx sfx = some out' →
+      ∃ l, out'.toList = out.toList ++ l := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' h
+    simp [lzwDecode.go] at h
+    subst h
+    exact ⟨[], by simp⟩
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' h
+    unfold lzwDecode.go at h
+    by_cases hdone : (out.size >= outCap && outCap != 0) = true
+    · simp only [hdone, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact ⟨[], by simp⟩
+    · simp only [hdone, Bool.false_eq_true, ↓reduceIte] at h
+      cases hrc : lzwReadCode input bitpos codeSize with
+      | none =>
+        simp only [hrc, Option.some.injEq] at h
+        subst h
+        exact ⟨[], by simp⟩
+      | some cp =>
+        rcases cp with ⟨code, bitpos1⟩
+        simp only [hrc] at h
+        by_cases h257 : (code == 257) = true
+        · simp only [h257, ↓reduceIte, Option.some.injEq] at h
+          subst h
+          exact ⟨[], by simp⟩
+        · simp only [h257, Bool.false_eq_true, ↓reduceIte] at h
+          by_cases h256 : (code == 256) = true
+          · simp only [h256, ↓reduceIte] at h
+            exact ih bitpos1 258 9 4096 out pfx sfx out' h
+          · simp only [h256, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases hprev : (prev == 4096) = true
+            · simp only [hprev, ↓reduceIte] at h
+              by_cases hc256 : code ≥ 256
+              · simp [hc256] at h
+              · simp only [hc256, ↓reduceIte] at h
+                by_cases hfull : out.size + 1 > outCap
+                · simp [hfull] at h
+                · simp only [hfull, ↓reduceIte] at h
+                  obtain ⟨l, hl⟩ := ih bitpos1 nextCode codeSize code
+                    (out.push (UInt8.ofNat code)) pfx sfx out' h
+                  exact ⟨UInt8.ofNat code :: l, by rw [hl]; simp⟩
+            · simp only [hprev, Bool.false_eq_true, ↓reduceIte] at h
+              by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+              · simp [hbad] at h
+              · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at h
+                by_cases hkw : (code == nextCode) = true
+                · simp only [hkw, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    cases hfc : lzwFirstChar pfx prev <;> simp only [hfc] at h
+                    · split at h
+                      · contradiction
+                      · rename_i hfull
+                        split at h
+                        · obtain ⟨l, hl⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                          exact ⟨s.toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+                        · obtain ⟨l, hl⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                          exact ⟨s.toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+                    · rename_i fc
+                      split at h
+                      · contradiction
+                      · rename_i hfull
+                        split at h
+                        · obtain ⟨l, hl⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                          exact ⟨(s.push fc).toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+                        · obtain ⟨l, hl⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                          exact ⟨(s.push fc).toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+                · simp only [hkw, Bool.false_eq_true, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    split at h
+                    · contradiction
+                    · rename_i hfull
+                      split at h
+                      · obtain ⟨l, hl⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                        exact ⟨s.toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+                      · obtain ⟨l, hl⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                        exact ⟨s.toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
+
+
 end Dng
