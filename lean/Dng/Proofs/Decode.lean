@@ -1604,4 +1604,27 @@ theorem buildStripSegments_mem {doc : Document} {ifdIndex : UInt32} {st : Parsed
   · exact absurd hmem (by simp)
 
 
+/-- Two witnesses on distinct strip segments are contradictory. -/
+theorem strip_hdisj {st : ParsedIFD} {img : ImageInfo} {h rows strips i1 i2 k : Nat}
+    (hrows : 0 < rows) (hstrips : 0 < strips)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hpi : i1 / strips < 2 ^ 16) (hpj : i2 / strips < 2 ^ 16)
+    (hyi : (i1 % strips) * rows < 2 ^ 32) (hyj : (i2 % strips) * rows < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      (i1 < strips ∧ i2 < strips))
+    (hw : 0 < img.width.toNat)
+    (hps1 : (stripSegment st img h rows strips i1).plane.toNat < img.samplesPerPixel.toNat)
+    (hps2 : (stripSegment st img h rows strips i2).plane.toNat < img.samplesPerPixel.toNat)
+    (o1 : SegOwns (stripSegment st img h rows strips i1)
+      (planeSelF img (stripSegment st img h rows strips i1)) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k)
+    (o2 : SegOwns (stripSegment st img h rows strips i2)
+      (planeSelF img (stripSegment st img h rows strips i2)) img.width.toNat img.height.toNat
+      img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k)
+    (hne : stripSegment st img h rows strips i1 ≠ stripSegment st img h rows strips i2) :
+    False :=
+  hne (strip_witness_eq st img h rows strips i1 i2 hrows hstrips h32 hrows32 hpi hpj hyi hyj
+    hpl hw hps1 hps2 k o1 o2)
+
+
 end Dng
