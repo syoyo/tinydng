@@ -1,6 +1,23 @@
 # TinyDNG Lean formalization — remaining work + resume prompt
 
-Last updated: 2026-12-09 (progress pass 9 — P3.6 and P4.7 complete; Phases 1–4 done)
+Last updated: 2026-12-10 (pass 13)
+
+**State: everything originally planned is complete and committed** (Phases 1–4,
+opcode invariants, predictor value specs, scatter addressing spec, decode value
+specs through decodeImage_get, the segment-disjointness chain, PackBits
+refinement and LZW output/chunk specs). The only open refinement is threading
+`LzwInv` through `lzwDecode_go_chunks_code` so the KwKwK chunk is tagged with
+`nextCode` inside the loop (the committed version tags it with `prev`, which is
+still an actual code it expands, and `chunkOk_kwkwk` proves the `nextCode` tag
+under `LzwInv` as a standalone fact).
+
+All supporting lemmas for that final refinement are committed:
+`LzwInv`, `lzwInv_init/reset/set/prev`, `dict_set_ok`, `code_le_of_not_bad`,
+`prev_lt_of_lzwInv`, `chunkOk_kwkwk`, `lzwChain_set_eq`, `lzwChain_stable`,
+`lzwExpand_kwkwk`. What remains is the branch-scope plumbing inside the loop
+induction; a fresh session should rewrite the threaded theorem from a blank
+page (invariant in the statement from the start) rather than retrofitting the
+committed proof.
 Repository: `/mnt/nvme02/work/tinydng`
 Lean project: `/mnt/nvme02/work/tinydng/lean`
 
