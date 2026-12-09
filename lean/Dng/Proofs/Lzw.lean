@@ -759,4 +759,27 @@ theorem lzwDecode_chunks_code {input : ByteArray} {outCap : Nat} {out : Array UI
   obtain ⟨chunks, hc1, hc2⟩ := lzwDecode_go_chunks_code input outCap _ 0 258 9 4096 #[] _ _ out h
   exact ⟨chunks, by simpa using hc1, hc2⟩
 
+/-- The decoder's bad-code check failing bounds the read code by `nextCode`. -/
+theorem code_le_of_not_bad {code nextCode : Nat}
+    (hbad : ¬ ((!(code == nextCode) && code > nextCode) = true)) : code ≤ nextCode := by
+  by_cases hle : code ≤ nextCode
+  · exact hle
+  · exfalso
+    have hgt : code > nextCode := by omega
+    have hne : (code == nextCode) = false := by
+      rw [Bool.eq_false_iff]
+      simpa [beq_iff_eq] using (show code ≠ nextCode by omega)
+    exact hbad (by simp [hgt, hne])
+
+/-- Under the dictionary invariant and a non-initial `prev`, the previous code
+is below `nextCode`. -/
+theorem prev_lt_of_lzwInv {pfx : Array Nat} {nextCode prev : Nat}
+    (hinv : LzwInv nextCode prev pfx) (hprev : ¬ (prev == 4096) = true) :
+    prev < nextCode := by
+  obtain ⟨_, _, _, hpv, _⟩ := hinv
+  rcases hpv with e | lt
+  · exact absurd (by simp [e]) hprev
+  · exact lt
+
+
 end Dng
