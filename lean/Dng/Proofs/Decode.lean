@@ -1635,4 +1635,65 @@ theorem stripSegment_index (st : ParsedIFD) (img : ImageInfo) (h rows strips i :
   rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt hi]
 
 
+theorem pushSegmentChecked_ok {doc : Document} {ifdIndex : UInt32} {tag : UInt16}
+    {segs segs' : Array Segment} {seg : Segment}
+    (h : pushSegmentChecked doc ifdIndex tag segs seg = .ok segs') :
+    segs.push seg = segs' := by
+  unfold pushSegmentChecked at h
+  split at h
+  · simp [throw] at h
+  · simpa only [pure, Except.pure, Except.ok.injEq] using h
+
+/-- The checked push loop only ever adds `f i` for `i` from its input list. -/
+theorem forIn_push_checked_mem {doc : Document} {ifdIndex : UInt32} {tag : UInt16}
+    (f : Nat → Segment) :
+    ∀ (l : List Nat) (init r : Array Segment),
+      forIn l init (fun i segs => do
+        let segs ← pushSegmentChecked doc ifdIndex tag segs (f i)
+        pure (ForInStep.yield segs)) = .ok r →
+      ∀ s ∈ r, (∃ i ∈ l, s = f i) ∨ s ∈ init := by
+  intro l
+  induction l with
+  | nil =>
+    intro init r h
+    simp only [List.forIn_nil, pure, Except.pure, Except.ok.injEq] at h
+    subst h
+    exact fun s hs => Or.inr hs
+  | cons a as ih =>
+    intro init r h
+    rw [List.forIn_cons] at h
+    simp only [bind, Except.bind] at h
+    obtain ⟨t, ht, hcont⟩ := except_bind_ok h
+    cases t with
+    | yield segs1 =>
+      cases hpush : pushSegmentChecked doc ifdIndex tag init (f a) with
+      | error e =>
+        rw [hpush] at ht
+        simp [bind, Except.bind] at ht
+      | ok segs1' =>
+        rw [hpush] at ht
+        simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq,
+          ForInStep.yield.injEq] at ht
+        subst ht
+        have hp := ih segs1' r hcont
+        intro s hs
+        rcases hp s hs with ⟨i, hi, hsi⟩ | hs
+        · exact Or.inl ⟨i, List.mem_cons_of_mem _ hi, hsi⟩
+        · rw [← pushSegmentChecked_ok hpush] at hs
+          rw [Array.mem_push] at hs
+          rcases hs with hs | rfl
+          · exact Or.inr hs
+          · exact Or.inl ⟨a, by simp, rfl⟩
+    | done segs1 =>
+      cases hpush : pushSegmentChecked doc ifdIndex tag init (f a) with
+      | error e =>
+        rw [hpush] at ht
+        simp [bind, Except.bind] at ht
+      | ok segs1' =>
+        rw [hpush] at ht
+        simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq,
+          ForInStep.yield.injEq] at ht
+        nomatch ht
+
+
 end Dng
