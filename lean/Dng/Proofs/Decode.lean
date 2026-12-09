@@ -1472,4 +1472,30 @@ theorem stripSegment_overlap {st : ParsedIFD} {img : ImageInfo} {h rows strips i
   rw [← hi, ← hj, hplane, hloc']
 
 
+theorem planeSelF_planar {img : ImageInfo} {seg : Segment} {c : Nat}
+    (hp : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true) :
+    planeSelF img seg c = seg.plane.toNat := by
+  rw [planeSelF, if_pos hp]
+
+theorem planeSelF_nonplanar {img : ImageInfo} {seg : Segment} {c : Nat}
+    (hp : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = false) :
+    planeSelF img seg c = c := by
+  rw [planeSelF, if_neg (by simp [hp])]
+
+/-- Distinct strip indices give distinct strip segments. -/
+theorem stripSegment_eq_of_overlap {st : ParsedIFD} {img : ImageInfo} {h rows strips i j dyi dyj : Nat}
+    (hrows : 0 < rows) (hstrips : 0 < strips)
+    (h32 : h < 2 ^ 32) (hrows32 : rows < 2 ^ 32)
+    (hpi : i / strips < 2 ^ 16) (hpj : j / strips < 2 ^ 16)
+    (hyi : (i % strips) * rows < 2 ^ 32) (hyj : (j % strips) * rows < 2 ^ 32)
+    (hdyi : dyi < (stripSegment st img h rows strips i).h.toNat)
+    (hdyj : dyj < (stripSegment st img h rows strips j).h.toNat)
+    (hcell : (stripSegment st img h rows strips i).y.toNat + dyi =
+      (stripSegment st img h rows strips j).y.toNat + dyj)
+    (hplane : (stripSegment st img h rows strips i).plane.toNat =
+      (stripSegment st img h rows strips j).plane.toNat) :
+    stripSegment st img h rows strips i = stripSegment st img h rows strips j := by
+  rw [stripSegment_overlap hrows hstrips h32 hrows32 hpi hpj hyi hyj hdyi hdyj hcell hplane]
+
+
 end Dng
