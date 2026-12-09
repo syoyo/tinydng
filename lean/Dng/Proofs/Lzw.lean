@@ -501,4 +501,12 @@ theorem lzwDecode_go_prefix (input : ByteArray) (outCap : Nat) :
                         exact ⟨s.toList ++ l, by rw [hl]; rw [foldl_push_array_toList]; rw [List.append_assoc]⟩
 
 
+/-- A code below 256 expands to its single byte. -/
+theorem lzwExpand_byte (pfx : Array Nat) (sfx : Array UInt8) (c : Nat) (hc : c < 256) :
+    lzwExpand pfx sfx c = some #[UInt8.ofNat c] := by
+  unfold lzwExpand lzwExpand.go
+  rw [if_pos hc]
+  rw [Array.reverse_push]
+  simp
+
 end Dng
