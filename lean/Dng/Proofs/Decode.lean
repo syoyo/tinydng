@@ -1696,4 +1696,17 @@ theorem forIn_push_checked_mem {doc : Document} {ifdIndex : UInt32} {tag : UInt1
         nomatch ht
 
 
+theorem buildStripSegments_mem_bounded {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD}
+    {img : ImageInfo} {h rows spp planar : Nat} {segs : Array Segment}
+    (hd : buildStripSegments doc ifdIndex st img h rows spp planar.toUInt16 = .ok segs)
+    {s : Segment} (hs : s ∈ segs) :
+    ∃ i, i < st.stripOffsets.size ∧ s = stripSegment st img h rows (ceilDivU64 h rows) i := by
+  unfold buildStripSegments at hd
+  simp only [bind, Except.bind] at hd
+  rcases forIn_push_checked_mem (fun i => stripSegment st img h rows (ceilDivU64 h rows) i)
+    (List.range st.stripOffsets.size) #[] segs hd s hs with ⟨i, hi, hsi⟩ | hmem
+  · exact ⟨i, List.mem_range.mp hi, hsi⟩
+  · exact absurd hmem (by simp)
+
+
 end Dng
