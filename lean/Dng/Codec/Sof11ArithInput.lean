@@ -161,6 +161,22 @@ theorem arithInputBit_pos_le (p : Nat) (st : ArithInput) (b : Bool) (st' : Arith
       simpa [arithRenorm_data] using arithRenorm_pos_le
         { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 } hpos
 
+/-- A successful renormalising decision never modifies the input bytes. -/
+theorem arithInputBit_data (p : Nat) (st : ArithInput) (b : Bool) (st' : ArithInput)
+    (h : arithInputBit p st = some (b, st')) : st'.data = st.data := by
+  unfold arithInputBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · by_cases hlt : st.code < st.range * p / 4096
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_data { st with range := st.range * p / 4096 }
+    · simp only [hlt, ↓reduceIte] at h
+      cases h
+      simpa using arithRenorm_data
+        { st with range := st.range - st.range * p / 4096, code := st.code - st.range * p / 4096 }
+
 /-- Renormalisation never moves the byte cursor backwards. -/
 theorem arithRenorm_pos_mono (st : ArithInput) : st.pos ≤ (arithRenorm st).pos := by
   unfold arithRenorm
@@ -355,6 +371,29 @@ theorem arithInputBits_pos_le (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         exact ih st1 bs1 st2 hr (arithInputBit_pos_le p st b st1 hb hpos)
+
+/-- Decoding a probability list never modifies the input bytes. -/
+theorem arithInputBits_data (ps : List Nat) :
+    ∀ (st : ArithInput) (bs : List Bool) (st' : ArithInput),
+      arithInputBits ps st = some (bs, st') → st'.data = st.data := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithInputBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    rfl
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithInputBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        rw [ih st1 bs1 st2 hr, arithInputBit_data p st b st1 hb]
 
 /-- Decoding a probability list never moves the byte cursor backwards. -/
 theorem arithInputBits_pos_mono (ps : List Nat) :

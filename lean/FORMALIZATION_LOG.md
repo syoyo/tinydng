@@ -517,3 +517,20 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 29 (2026-12-09): clean-build sweep + input-data preservation
+
+- Clean build: `lake clean && /usr/bin/time -v lake build` -> 97 jobs,
+  2:46 wall clock, 1.51 GB peak RSS, exit 0.
+- Gates after the clean build: `check_no_sorry.sh` ok; `dngunit` all checks
+  passed; `dngdiff` 1/1 colorchart and 11/11 generated corpus; `dngfuzz`
+  seed 7 per-file 50 -> 550 mutants, 1 divergence (a mutated LJPEG stream
+  the model decodes but the C `tdng_lj92_open` rejects; this is the
+  documented LJPEG model-subset gap, and every change since the previous
+  sweep is proof-only, so it is not a regression); ASan+UBSan over the
+  generated corpus + colorchart clean.
+- `Codec/Sof11ArithInput.lean`: `arithInputBit_data` and
+  `arithInputBits_data` - decoding never modifies the input bytes.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
