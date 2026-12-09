@@ -847,3 +847,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 58 (2026-12-09): PackBits chunks are nonempty
+
+- `Proofs/PackBits.lean`: `packbitsTags_packet_ne` - every tag in the cursor
+  sequence starts a packet that emits bytes (no-op packets are never listed),
+  and `packbitsDecode_chunks_nonempty` - no chunk of a full decode is empty,
+  derived from the take characterization.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

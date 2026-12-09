@@ -939,5 +939,74 @@ theorem packbitsTags_prefix_add (input : ByteArray) :
     intro f ip
     exact (ih f ip).trans (packbitsTags_prefix_succ input (f + k) ip)
 
+
+theorem packbitsTags_packet_ne (input : ByteArray) :
+    ∀ (fuel ip t : Nat), t ∈ packbitsTags input fuel ip → packbitsPacket input t ≠ [] := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip t ht; simp [packbitsTags] at ht
+  | succ f ih =>
+    intro ip t ht
+    rw [packbitsTags] at ht
+    by_cases hip : ip < input.size
+    · rw [if_pos hip] at ht
+      dsimp only at ht
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128] at ht
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn] at ht
+          have hhead : packbitsPacket input ip ≠ [] := by
+            rw [packbitsPacket]
+            simp only [hip, h128, ↓reduceIte]
+            rw [if_pos hn]
+            simp
+          rcases List.mem_cons.mp ht with rfl | ht
+          · exact hhead
+          · exact ih _ _ ht
+        · rw [if_neg hn] at ht
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop] at ht
+            exact ih _ _ ht
+          · rw [if_neg hnoop] at ht
+            have hhead : packbitsPacket input ip ≠ [] := by
+              rw [packbitsPacket]
+              simp only [hip, h128, ↓reduceIte]
+              rw [if_neg hn, if_neg hnoop]
+              have hcnt : (1 - (((input.get! ip).toNat : Int) - 256)).toNat ≠ 0 := by omega
+              simpa using hcnt
+            rcases List.mem_cons.mp ht with rfl | ht
+            · exact hhead
+            · exact ih _ _ ht
+      · rw [if_neg h128] at ht
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn] at ht
+        have hhead : packbitsPacket input ip ≠ [] := by
+          rw [packbitsPacket]
+          simp only [hip, h128, ↓reduceIte]
+          rw [if_pos (by omega : ((input.get! ip).toNat : Int) - 0 ≥ 0)]
+          simp
+        rcases List.mem_cons.mp ht with rfl | ht
+        · exact hhead
+        · exact ih _ _ ht
+    · rw [if_neg hip] at ht
+      simp at ht
+
+
+/-- No chunk emitted by a full PackBits decode is empty. -/
+theorem packbitsDecode_chunks_nonempty {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      (∀ p ∈ chunks, p.1 ≠ []) := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := packbitsDecode_chunks_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, fun p hp => ?_⟩
+  have hmem : p.2 ∈ (packbitsTags input (input.size + 1) 0).take chunks.length := by
+    rw [← htake]
+    exact List.mem_map.mpr ⟨p, hp, rfl⟩
+  have hne := packbitsTags_packet_ne input _ _ _ (List.mem_of_mem_take hmem)
+  rw [hc2 p hp]
+  exact hne
+
 end Dng
 
