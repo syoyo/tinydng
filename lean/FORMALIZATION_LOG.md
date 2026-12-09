@@ -1015,3 +1015,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed (new checks included), `dngdiff` 1/1
   colorchart and 11/11 generated corpus images matched.
+
+### Pass 73 (2026-12-09): SOF11 predictor edge cases
+
+- `Codec/Sof11.lean`: `sof11Predict_zero` (the first sample's predictor is
+  the 128 seed) and `sof11Predict_w_zero` (for zero width, the predictor is
+  the seed at index 0 and the previous sample elsewhere - an earlier
+  "constant 128" guess was false because `idx % 0 = idx` in Lean and the
+  proof attempt caught it).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

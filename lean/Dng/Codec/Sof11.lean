@@ -541,4 +541,18 @@ theorem sof11ScanBytes_getElem (w : Nat) (diffs : Array Int) {i : Nat}
     rw [h2] at hq
     exact (Option.some.inj hq).symm
 
+
+/-- The first sample's predictor is the 128 seed. -/
+theorem sof11Predict_zero (w : Nat) (samples : Array Nat) :
+    sof11Predict w samples 0 = 128 := by
+  simp [sof11Predict]
+
+/-- For zero width the predictor is the seed at index 0 and the previous
+sample elsewhere. -/
+theorem sof11Predict_w_zero (samples : Array Nat) (idx : Nat) :
+    sof11Predict 0 samples idx = if idx == 0 then 128 else (samples[idx - 1]! : Int) := by
+  cases idx with
+  | zero => simp [sof11Predict]
+  | succ i => simp [sof11Predict, Nat.mod_zero, Nat.div_zero]
+
 end Dng
