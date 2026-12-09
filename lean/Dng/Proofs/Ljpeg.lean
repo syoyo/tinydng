@@ -569,6 +569,16 @@ theorem ljpegLoop_final_output_huff (w : Nat) (info : JpegInfo) (tbl : HCode)
     rw [Array.getElem!_set!_self _ (i * 2 + 1) _ (by
       rw [Array.size_set!]; have := hsz i (by omega); omega)]
 
+/-- A pixel step only writes its own sample index. -/
+theorem ljpegStep_frame_sample (w : Nat) (info : JpegInfo) (tbl : HCode)
+    (ent : ByteArray) (idx : Nat) (s s' : Array Nat × Array UInt8 × Nat)
+    (h : ljpegStep w info tbl ent idx s = some (ForInStep.yield s'))
+    {k : Nat} (hk : k ≠ idx) : s'.1[k]! = s.1[k]! := by
+  obtain ⟨cat, v, p1, p2, hp, hread, hs'⟩ := ljpegStep_pixel_exact w info tbl ent idx s s' h
+  rw [hs']
+  dsimp only
+  rw [Array.getElem!_set!_ne _ idx k _ (by omega)]
+
 /-- Baseline / progressive / arithmetic SOF markers are not lossless SOF3:
 the model's `ljpegDecodeBytes` rejects a stream that starts with SOI + SOF0. -/
 theorem ljpegDecodeBytes_rejects_sof0 :

@@ -1448,3 +1448,11 @@ Validation sweep after pass 14 (same day):
 - `dngfuzz --seed 314 --per-file 50`: 550 mutants, 0 divergences.
 - ASan+UBSan over the generated corpus (11 files) + colorchart: clean (the
   C sources are unchanged since the sanitizer binary was built).
+
+### Pass 114 (2026-12-09): sample-level frame lemma
+
+- `Proofs/Ljpeg.lean`: `ljpegStep_frame_sample` - a pixel step only writes
+  its own sample index (the sample analogue of `ljpegStep_frame`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
