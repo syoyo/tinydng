@@ -761,4 +761,27 @@ theorem lzwDecode_chunks_code {input : ByteArray} {outCap : Nat} {out : Array UI
   obtain ⟨chunks, hc1, hc2⟩ := lzwDecode_go_chunks_code input outCap _ 0 258 9 4096 #[] _ _ out h
   exact ⟨chunks, by simpa using hc1, hc2⟩
 
+/-- Every output byte of the LZW decoder belongs to a recorded expansion
+(or is the KwKwK first character appended to one). -/
+theorem lzwDecode_mem_chunk {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) (v : UInt8) (hv : v ∈ out.toList) :
+    ∃ (pfx : Array Nat) (sfx : Array UInt8) (code : Nat) (s : Array UInt8),
+      lzwExpand pfx sfx code = some s ∧
+        (v ∈ s.toList ∨ lzwFirstChar pfx code = some v) := by
+  obtain ⟨chunks, hflat, hok⟩ := lzwDecode_chunks_code h
+  rw [hflat] at hv
+  rw [List.mem_flatten] at hv
+  obtain ⟨c, hc, hvc⟩ := hv
+  rw [List.mem_map] at hc
+  obtain ⟨p, hp, rfl⟩ := hc
+  rcases hok p hp with ⟨pfx, sfx, hexp⟩ | ⟨pfx, sfx, s, fc, hexp, hfc, heq⟩
+  · exact ⟨pfx, sfx, _, _, hexp, Or.inl (by simpa using hvc)⟩
+  · rw [heq] at hvc
+    rcases List.mem_append.mp hvc with hvs | hvf
+    · exact ⟨pfx, sfx, _, s, hexp, Or.inl hvs⟩
+    · rw [List.mem_singleton] at hvf
+      subst hvf
+      exact ⟨pfx, sfx, _, s, hexp, Or.inr hfc⟩
+
+
 end Dng
