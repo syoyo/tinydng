@@ -1884,4 +1884,23 @@ theorem tileSegment_overlap {st : ParsedIFD} {img : ImageInfo}
   exact e1.symm.trans e2
 
 
+theorem buildTileSegments_mem_bounded {doc : Document} {ifdIndex : UInt32} {st : ParsedIFD}
+    {img : ImageInfo} {w h spp : Nat} {planar : UInt16} {segs : Array Segment}
+    (hd : buildTileSegments doc ifdIndex st img w h spp planar = .ok segs)
+    {s : Segment} (hs : s ∈ segs) :
+    ∃ i, i < st.tileOffsets.size ∧
+      s = tileSegment st img w h img.tileWidth.toNat img.tileLength.toNat
+        (ceilDivU64 w img.tileWidth.toNat)
+        (ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat) i := by
+  unfold buildTileSegments at hd
+  simp only [bind, Except.bind] at hd
+  rcases forIn_push_checked_mem
+    (fun i => tileSegment st img w h img.tileWidth.toNat img.tileLength.toNat
+      (ceilDivU64 w img.tileWidth.toNat)
+      (ceilDivU64 w img.tileWidth.toNat * ceilDivU64 h img.tileLength.toNat) i)
+    (List.range st.tileOffsets.size) #[] segs hd s hs with ⟨i, hi, hsi⟩ | hmem
+  · exact ⟨i, List.mem_range.mp hi, hsi⟩
+  · exact absurd hmem (by simp)
+
+
 end Dng
