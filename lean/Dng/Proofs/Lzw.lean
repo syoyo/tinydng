@@ -294,4 +294,33 @@ theorem lzwExpand_content (pfx : Array Nat) (sfx : Array UInt8) (code : Nat)
   rw [h] at hmain
   simpa using hmain
 
+/-- A well-formed dictionary (entries point at smaller codes) makes any code
+below 4096 expand successfully. -/
+theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8}
+    (hwf : ∀ c, 256 ≤ c → c < 4096 → pfx[c]! < c) :
+    ∀ c < 4096, ∃ s, lzwExpand pfx sfx c = some s := by
+  have hgen : ∀ fuel c acc, c < 4096 → c + 1 ≤ fuel →
+      ∃ s, lzwExpand.go pfx sfx fuel c acc = some s := by
+    intro fuel
+    induction fuel with
+    | zero => intro c acc hc h; omega
+    | succ f ih =>
+      intro c acc hc hfuel
+      unfold lzwExpand.go
+      by_cases h1 : c < 256
+      · rw [if_pos h1]
+        exact ⟨_, rfl⟩
+      · rw [if_neg h1]
+        by_cases h2 : c < 4096
+        · rw [if_pos h2]
+          have hlt := hwf c (by omega) hc
+          exact ih _ _ (by omega) (by omega)
+        · rw [if_neg h2]
+          exfalso
+          omega
+  intro c hc
+  unfold lzwExpand
+  exact hgen 4096 c #[] hc (by omega)
+
+
 end Dng
