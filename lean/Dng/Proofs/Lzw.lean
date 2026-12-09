@@ -1271,4 +1271,19 @@ theorem lzwDecode_chunk_tags_lt_4096 {input : ByteArray} {outCap : Nat} {out : A
       exact ⟨p, hp, rfl⟩
     exact lzwCodes_lt_4096 input _ 0 258 9 4096 (by omega) p.2 (List.IsPrefix.mem hmem hcp)⟩
 
+/-- The chunk sequence of a successful LZW decode has at most one chunk per
+unit of decoder fuel. -/
+theorem lzwDecode_chunks_length_le {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.length ≤ input.size * 8 + outCap + 16 := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := lzwDecode_chunks_codes h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := List.IsPrefix.length_le hcp
+  rw [List.length_map] at hlen
+  have := lzwCodes_length_le input (input.size * 8 + outCap + 16) 0 258 9 4096
+  omega
+
 end Dng

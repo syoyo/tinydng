@@ -553,3 +553,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 32 (2026-12-09): LZW chunk count bounded by fuel
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunks_length_le` - the chunk sequence of a
+  successful decode has length at most `input.size * 8 + outCap + 16`,
+  from the `lzwCodes` prefix relation (`List.IsPrefix.length_le`) and
+  `lzwCodes_length_le`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
