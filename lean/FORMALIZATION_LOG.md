@@ -883,3 +883,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 61 (2026-12-09): exact range characterization of a decision
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_range_cases` - after a successful
+  `arithBit`, the range is exactly `range * p / 4096` or exactly
+  `range - range * p / 4096`, one per branch.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

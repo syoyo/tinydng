@@ -280,9 +280,24 @@ theorem arithBit_range_lt (p : Nat) (st : ArithState) (b : Bool) (st' : ArithSta
       show st.range - st.range * p / 4096 < st.range
       omega
 
+/-- The range after a decision is exactly one of the two split pieces. -/
+theorem arithBit_range_cases (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) :
+    st'.range = st.range * p / 4096 ∨ st'.range = st.range - st.range * p / 4096 := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · split at h
+    · cases h
+      exact Or.inl rfl
+    · cases h
+      exact Or.inr rfl
+
 /-- Decoding a nonempty probability list strictly decreases the range when
 every probability is strictly between 0 and 4096 and the range is at least
 4096. -/
+
 theorem arithBits_range_lt (ps : List Nat) :
     ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
       arithBits ps st = some (bs, st') →
