@@ -981,7 +981,7 @@ theorem decodeImage_fold (doc : Document) (img : ImageInfo)
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
     (hbps : ¬ (bpsBad img = true))
-    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
+    (hbig : ¬ (imageTooBig img = true)) :
     decodeImage doc img =
       foldlMError (decodeSegment doc img) img.segments.toList
         (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
@@ -997,7 +997,7 @@ theorem decodeImage_single (doc : Document) (img : ImageInfo) (seg : Segment)
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
     (hbps : ¬ (bpsBad img = true))
-    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30))) :
+    (hbig : ¬ (imageTooBig img = true)) :
     decodeImage doc img =
       decodeSegment doc img
         (Array.replicate (img.width.toNat * img.height.toNat * img.samplesPerPixel.toNat *
@@ -1017,7 +1017,7 @@ theorem decodeImage_single_get (doc : Document) (img : ImageInfo) (seg : Segment
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
     (hbps : ¬ (bpsBad img = true))
-    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
+    (hbig : ¬ (imageTooBig img = true))
     (hwp : 0 < img.width.toNat)
     (hnz : ¬ ((seg.w.toNat == 0 || seg.h.toNat == 0) = true))
     (hplane : ¬ seg.plane.toNat ≥ img.samplesPerPixel.toNat)
@@ -1203,7 +1203,7 @@ theorem decodeImage_get (doc : Document) (img : ImageInfo) (final : Array UInt8)
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
     (hbps : ¬ (bpsBad img = true))
-    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
+    (hbig : ¬ (imageTooBig img = true))
     (hwp : 0 < img.width.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
     (hplane : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
@@ -1315,7 +1315,7 @@ theorem decodeImage_size {doc : Document} {img : ImageInfo} {out : Array UInt8}
       · rw [if_pos h3] at h
         simp [decodeFail] at h
       · rw [if_neg h3] at h
-        by_cases h4 : img.width.toNat * img.height.toNat > 1 <<< 30
+        by_cases h4 : imageTooBig img = true
         · rw [if_pos h4] at h
           simp [decodeFail] at h
         · rw [if_neg h4] at h
@@ -2192,7 +2192,7 @@ theorem decodeImage_get_nodisj (doc : Document) (img : ImageInfo) (final : Array
       img.samplesPerPixel.toNat == 0 || img.samplesPerPixel.toNat > 16) = true))
     (hplanar : ¬ ((img.planarConfiguration != 1 && img.planarConfiguration != 2) = true))
     (hbps : ¬ (bpsBad img = true))
-    (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
+    (hbig : ¬ (imageTooBig img = true))
     (hwp : 0 < img.width.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
     (hplane : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)

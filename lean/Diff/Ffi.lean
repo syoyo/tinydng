@@ -13,6 +13,11 @@ namespace Diff
 @[extern "tdl_probe"]
 opaque cProbe (path : @& String) (imageIdx : UInt32) : UInt32
 
+@[extern "tdl_probe_region"]
+opaque cProbeRegion (path : @& String) (imageIdx x y w h : UInt32) : UInt32
+@[extern "tdl_rhash"] opaque cRegionHash (token : UInt32) : UInt64
+@[extern "tdl_rsize"] opaque cRegionSize (token : UInt32) : UInt64
+
 @[extern "tdl_open_status"] opaque cOpenStatus (token : UInt32) : UInt32
 @[extern "tdl_decode_status"] opaque cDecodeStatus (token : UInt32) : UInt32
 @[extern "tdl_hash"] opaque cHash (token : UInt32) : UInt64

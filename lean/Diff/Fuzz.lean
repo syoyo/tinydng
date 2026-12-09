@@ -201,6 +201,9 @@ def main (args : List String) : IO UInt32 := do
       -- Flush the case name before probing: if the C11 loader crashes, the
       -- last printed line identifies the input.
       IO.println s!"[case] {target} op={opName op}"
+      -- Without an explicit flush a crash or OOM kill loses the buffered
+      -- line and the reported case is several mutants stale.
+      (← IO.getStdout).flush
       let (o, detail) ← compareFile target
       total := total + 1
       match o with

@@ -209,3 +209,45 @@ LEAN_EXPORT uint32_t tdl_tile_length(uint32_t token) { (void)token; return g_til
 LEAN_EXPORT uint32_t tdl_segment_count(uint32_t token) { (void)token; return g_segment_count; }
 LEAN_EXPORT uint32_t tdl_orientation(uint32_t token) { (void)token; return g_orientation; }
 LEAN_EXPORT uint64_t tdl_meta_hash(uint32_t token) { (void)token; return g_meta_hash; }
+
+/* ---- region decode probe: tinydng_decode_region over one window ---- */
+static uint64_t g_rhash;
+static uint64_t g_rsize;
+
+LEAN_EXPORT uint32_t tdl_probe_region(b_lean_obj_arg path_obj, uint32_t image_idx,
+                                      uint32_t x, uint32_t y, uint32_t w,
+                                      uint32_t h) {
+  const char *path = lean_string_cstr(path_obj);
+  tinydng_error err;
+  tinydng_context *ctx = NULL;
+  tinydng_document *doc = NULL;
+  tinydng_decode_options opts;
+  tinydng_pixels px;
+  tinydng_status st;
+
+  g_rhash = 0;
+  g_rsize = 0;
+  memset(&err, 0, sizeof(err));
+  memset(&opts, 0, sizeof(opts));
+  memset(&px, 0, sizeof(px));
+  opts.num_threads = 1;
+  ctx = tinydng_context_create(NULL, &err);
+  if (!ctx) return (uint32_t)err.status;
+  st = tinydng_open_file(ctx, path, NULL, &doc, &err);
+  if (st != TINYDNG_OK || !doc) {
+    tinydng_context_destroy(ctx);
+    return (uint32_t)st;
+  }
+  st = tinydng_decode_region(ctx, doc, (size_t)image_idx, x, y, w, h, &opts, &px, &err);
+  if (st == TINYDNG_OK) {
+    g_rsize = (uint64_t)px.size;
+    g_rhash = td_fnv1a(px.data, px.size);
+    tinydng_pixels_free(ctx, &px);
+  }
+  tinydng_document_destroy(ctx, doc);
+  tinydng_context_destroy(ctx);
+  return (uint32_t)st;
+}
+
+LEAN_EXPORT uint64_t tdl_rhash(uint32_t token) { (void)token; return g_rhash; }
+LEAN_EXPORT uint64_t tdl_rsize(uint32_t token) { (void)token; return g_rsize; }

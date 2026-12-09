@@ -161,6 +161,20 @@ def bpsBad (img : ImageInfo) : Bool :=
   bps == 0 || (bps > 16 && bps != 32) ||
     ((img.compression == 6 || img.compression == 7) && bps > 16)
 
+/-- Default C decode-memory cap (`TINYDNG_DEFAULT_MEMORY_CAP_BYTES`). -/
+def decodeMemoryCap : Nat := 512 * 1024 * 1024
+
+/-- Images the decoder refuses up front: more than 2^30 pixels, or an output
+buffer above the default memory cap (C fails that allocation with a
+memory-cap error; found by dngfuzz, where the model otherwise tried to
+allocate the multi-GB buffer).  Scratch buffers are not modelled, so an
+output just under the cap can still differ from C. -/
+def imageTooBig (img : ImageInfo) : Bool :=
+  let w := img.width.toNat
+  let h := img.height.toNat
+  w * h > (1 <<< 30) ||
+    w * h * img.samplesPerPixel.toNat * outBytesFor img.bitsPerSample.toNat > decodeMemoryCap
+
 def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) := do
   let w := img.width.toNat
   let h := img.height.toNat
@@ -172,7 +186,7 @@ def decodeImage (doc : Document) (img : ImageInfo) : Except Error (Array UInt8) 
     decodeFail .parse "invalid planar configuration"
   if bpsBad img then
     decodeFail .unsupported "unsupported bits per sample"
-  if w * h > (1 <<< 30) then
+  if imageTooBig img then
     decodeFail .bounds "image too large"
   let ob := outBytesFor bps
   let out : Array UInt8 := Array.replicate (w * h * spp * ob) 0

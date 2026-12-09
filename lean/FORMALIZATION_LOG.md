@@ -1616,3 +1616,23 @@ Validation sweep after pass 14 (same day):
   corpus (C writer -> both readers) this closes the writer/reader square.
 - Verification: capped `lake build` green, `check_no_sorry.sh` ok, `dngunit`
   ok, `dngdiff` 33/33, `dngencdiff` 192/192.
+
+### Pass 123 (2026-12-10): M4 - region/segment diffing, JPEG-aware fuzzing, memory cap
+
+- `ffi/tdl.c` `tdl_probe_region` + `dngdiff` region checks: every image is
+  also decoded through `tinydng_decode_region` over 12 windows and over every
+  (non-planar) segment rect - what `tinydng_decode_segment` decodes - and
+  compared with crops of the Lean full decode.  33/33 images agree.
+- `Diff/Mutate.lean` op 9 `jpeg-header`: overwrites one byte of a SOF3 /
+  DHT / SOS header with an edge value (changes the op schedule of old seeds).
+- dngfuzz found the model allocating a multi-GB output for a mutant whose
+  IFD dimensions were inflated (killed by the 20 GB cap; C rejects through
+  its 512 MiB allocator cap).  `imageTooBig` now folds C's default decode
+  memory cap into the size guard (`decodeImage` proofs restated with it).
+  Scratch buffers are not modelled: outputs just under the cap may differ.
+- `dngfuzz` flushes stdout after each `[case]` line so a crash/OOM reports
+  the right mutant.
+- Verification: capped `lake build` green, `check_no_sorry.sh` ok, `dngunit`
+  ok, `dngdiff` 33/33 (+ regions/segments), `dngencdiff` 192/192, `dngfuzz`
+  seeds 1-6 x 100 per file over the LJPEG corpus + colorchart (9600
+  mutants) and seed 314 default corpus: 0 divergences.

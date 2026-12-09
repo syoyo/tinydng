@@ -35,7 +35,15 @@ bash tests/capped.sh lake build         # build capped at 4 cores / 20 GB
 
 `dngdiff` compares geometry, samples-per-pixel, bit width, segment count,
 metadata fields, output size, and the FNV-1a-64 pixel digest against the C
-oracle (`ffi/tdl.c`).  `dngfuzz` mutates corpus bytes and runs the same
+oracle (`ffi/tdl.c`).  It also checks `tinydng_decode_region` over 12
+windows per image (corners, centre, full row/column, LCG windows) and over
+every segment rect (what `tinydng_decode_segment` decodes) against crops of
+the Lean full decode.
+
+The C oracle builds from the `ffi/v3/` snapshot, not the repository-root
+sources: copy changed C files there.  Lake does not relink `dngdiff`,
+`dngfuzz` or `dngencdiff` when only `ffi-build/*.a` changes; delete those
+three binaries after `ffi/build.sh` to force a relink.  `dngfuzz` mutates corpus bytes and runs the same
 comparison on accepted inputs.
 
 ## Build prerequisites

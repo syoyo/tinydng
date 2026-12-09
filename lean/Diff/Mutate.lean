@@ -43,10 +43,23 @@ def opName (op : Nat) : String :=
   | 6 => "zero-range"
   | 7 => "copy-byte"
   | 8 => "append"
+  | 9 => "jpeg-header"
   | _ => "unknown"
 
 def putByte (d : ByteArray) (i v : Nat) : ByteArray :=
   if i < d.size then d.set! i (UInt8.ofNat (v % 256)) else d
+
+/-- Offsets of JPEG SOF3 / DHT / SOS markers (`FF C3`, `FF C4`, `FF DA`). -/
+def jpegMarkers (d : ByteArray) : Array Nat := Id.run do
+  let mut acc := #[]
+  for i in [0:d.size - 1] do
+    if d.get! i == 0xFF then
+      let m := (d.get! (i + 1)).toNat
+      if m == 0xC3 || m == 0xC4 || m == 0xDA then acc := acc.push i
+  return acc
+
+/-- Edge values for JPEG header fields. -/
+def jpegEdgeVals : Array Nat := #[0, 1, 2, 3, 7, 8, 15, 16, 17, 0x11, 0x12, 0x21, 0x7F, 0x80, 0xFE, 0xFF]
 
 /-- Apply mutation `op` using the supplied random words.  Every index is
 clamped into the buffer, so a mutation can never read or write out of
@@ -82,12 +95,19 @@ def applyOp (op : Nat) (d : ByteArray) (rs : Array UInt64) : ByteArray :=
   | 8 => -- grow the file
     let k := 1 + (r1.toNat % 16)
     (List.range k).foldl (fun acc i => acc.push (UInt8.ofNat ((r2.toNat + i) % 256))) d
+  | 9 => -- overwrite one byte of a JPEG SOF3/DHT/SOS header with an edge value
+    let ms := jpegMarkers d
+    if ms.isEmpty then putByte d pos r1.toNat
+    else
+      let m := ms[r1.toNat % ms.size]!
+      let off := m + 2 + (r2.toNat % 24)
+      putByte d off (jpegEdgeVals[(r2.toNat / 24) % jpegEdgeVals.size]!)
   | _ => d
 
 /-- Mutant `i` of `data` for the given seed: operator, mutated bytes. -/
 def mutate (seed : UInt64) (i : Nat) (data : ByteArray) : Nat × ByteArray :=
   let rs := randN (seed + i.toUInt64 * 2654435761 + 1) 4
-  let op := (if h : 3 < rs.size then rs[3] else 0).toNat % 9
+  let op := (if h : 3 < rs.size then rs[3] else 0).toNat % 10
   (op, applyOp op data rs)
 
 end Diff
