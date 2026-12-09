@@ -1779,4 +1779,25 @@ theorem tileSegment_plane (st : ParsedIFD) (img : ImageInfo) (w h tw tl across p
   rw [if_pos hper, UInt16.toNat_ofNat', Nat.mod_eq_of_lt hp]
 
 
+theorem tileSegment_coords (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (htw : 0 < tw) (htl : 0 < tl) (hacross : 0 < across) (hper : 0 < perPlane)
+    (hp : i / perPlane < 2 ^ 16) (hx : (i % perPlane % across) * tw < 2 ^ 32)
+    (hy : (i % perPlane / across) * tl < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).plane.toNat * perPlane +
+        ((tileSegment st img w h tw tl across perPlane i).y.toNat / tl) * across +
+        (tileSegment st img w h tw tl across perPlane i).x.toNat / tw = i := by
+  rw [tileSegment_plane _ _ _ _ _ _ _ _ _ hper hp,
+    tileSegment_y _ _ _ _ _ _ _ _ _ hacross hper hy,
+    tileSegment_x _ _ _ _ _ _ _ _ _ hacross hper hx]
+  rw [Nat.mul_comm (i % perPlane / across) tl, Nat.mul_comm (i % perPlane % across) tw,
+    Nat.mul_div_cancel_left _ htl, Nat.mul_div_cancel_left _ htw]
+  have h1 : i % perPlane / across * across + i % perPlane % across = i % perPlane := by
+    rw [Nat.mul_comm]
+    exact Nat.div_add_mod (i % perPlane) across
+  have h2 : i / perPlane * perPlane + i % perPlane = i := by
+    rw [Nat.mul_comm]
+    exact Nat.div_add_mod i perPlane
+  omega
+
+
 end Dng
