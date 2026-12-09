@@ -243,4 +243,55 @@ theorem lzwFirstChar_expand (pfx : Array Nat) (sfx : Array UInt8) (code : Nat)
   simpa using hmain.symm
 
 
+/-- Fuel-bounded dictionary chain content: the bytes a code expands to,
+following `pfx`/`sfx` until a root code. -/
+def lzwChain (pfx : Array Nat) (sfx : Array UInt8) : Nat → Nat → List UInt8
+  | 0, _ => []
+  | f + 1, c =>
+    if c < 256 then [UInt8.ofNat c]
+    else if c < 4096 then lzwChain pfx sfx f (pfx[c]!) ++ [sfx[c]!]
+    else []
+
+theorem lzwChain_succ (pfx : Array Nat) (sfx : Array UInt8) (f c : Nat) :
+    lzwChain pfx sfx (f + 1) c =
+      (if c < 256 then [UInt8.ofNat c]
+       else if c < 4096 then lzwChain pfx sfx f (pfx[c]!) ++ [sfx[c]!]
+       else []) := rfl
+
+/-- The expansion is the dictionary chain content followed by the reversed
+accumulator. -/
+theorem lzw_expand_content (pfx : Array Nat) (sfx : Array UInt8) :
+    ∀ (fuel c : Nat) (acc s : Array UInt8),
+      lzwExpand.go pfx sfx fuel c acc = some s →
+      s.toList = lzwChain pfx sfx fuel c ++ acc.reverse.toList := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro c acc s h
+    simp [lzwExpand.go] at h
+  | succ f ih =>
+    intro c acc s h
+    unfold lzwExpand.go at h
+    split at h
+    · rename_i hc
+      simp only [Option.some.injEq] at h
+      subst h
+      rw [lzwChain_succ, if_pos hc, Array.reverse_push]
+      simp
+    · split at h
+      · rename_i hc1 hc2
+        have hrec := ih (pfx[c]!) (acc.push (sfx[c]!)) s h
+        rw [lzwChain_succ, if_neg hc1, if_pos hc2, hrec, Array.reverse_push]
+        simp [List.append_assoc]
+      · rename_i hc1 hc2
+        simp [lzwExpand.go] at h
+
+theorem lzwExpand_content (pfx : Array Nat) (sfx : Array UInt8) (code : Nat)
+    (s : Array UInt8) (h : lzwExpand pfx sfx code = some s) :
+    s.toList = lzwChain pfx sfx 4096 code := by
+  have hmain := lzw_expand_content pfx sfx 4096 code #[] s
+  unfold lzwExpand at h
+  rw [h] at hmain
+  simpa using hmain
+
 end Dng
