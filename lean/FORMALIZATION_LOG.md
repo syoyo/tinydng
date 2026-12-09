@@ -1354,3 +1354,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 106 (2026-12-09): range conservation for a decision
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_range_add` - for `p ≤ 4096`, the
+  observed range plus the other split piece is the original range, i.e. the
+  two branches partition the range.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

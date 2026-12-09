@@ -451,4 +451,29 @@ theorem arithBits_head (p : Nat) (ps : List Nat) (st : ArithState) (bs : List Bo
       obtain ⟨rfl, rfl⟩ := h
       exact ⟨b, bs1, st1, rfl, rfl, ht⟩
 
+
+/-- Range conservation: the observed piece plus the other split piece is
+the original range. -/
+theorem arithBit_range_add (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) (hp : p ≤ 4096) :
+    st'.range + (if b then st.range * p / 4096 else st.range - st.range * p / 4096) =
+      st.range := by
+  have hsplit : st.range * p / 4096 ≤ st.range := by
+    calc st.range * p / 4096 ≤ st.range * 4096 / 4096 :=
+          Nat.div_le_div_right (Nat.mul_le_mul_left _ hp)
+      _ = st.range := by simp
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · split at h
+    · rename_i hlt
+      cases h
+      simp only [Bool.false_eq_true, if_false]
+      omega
+    · rename_i hnlt
+      cases h
+      simp only [if_true]
+      omega
+
 end Dng
