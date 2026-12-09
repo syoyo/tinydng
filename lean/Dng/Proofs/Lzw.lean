@@ -919,6 +919,23 @@ def lzwCodes (input : ByteArray) : Nat → Nat → Nat → Nat → Nat → List 
             then codeSize + 1 else codeSize)
           code
 
+/-- One-step unfolding of `lzwCodes`, as a plain match. -/
+theorem lzwCodes_succ (input : ByteArray) (f bitpos nextCode codeSize prev : Nat) :
+    lzwCodes input (f + 1) bitpos nextCode codeSize prev =
+      (match lzwReadCode input bitpos codeSize with
+       | none => []
+       | some (code, bitpos1) =>
+         if code == 257 then []
+         else if code == 256 then lzwCodes input f bitpos1 258 9 4096
+         else if prev == 4096 then
+           if code >= 256 then []
+           else code :: lzwCodes input f bitpos1 nextCode codeSize code
+         else if (!(code == nextCode) && code > nextCode) then []
+         else code :: lzwCodes input f bitpos1
+           (if nextCode < 4096 then nextCode + 1 else nextCode)
+           (if nextCode < 4096 && codeSize < 12 && nextCode + 1 == (1 <<< codeSize) - 1
+             then codeSize + 1 else codeSize) code) := rfl
+
 theorem lzwCodes_length_le (input : ByteArray) :
     ∀ (fuel bitpos nextCode codeSize prev : Nat),
       (lzwCodes input fuel bitpos nextCode codeSize prev).length ≤ fuel := by
@@ -1007,6 +1024,42 @@ theorem lzwCodes_lt_4096 (input : ByteArray) :
               rcases List.mem_cons.mp hc with rfl | hc
               · exact hcode
               · exact ih bitpos1 _ _ _ hcs' c hc
+
+/-- The mirrored code sequence with more fuel extends the shorter one. -/
+theorem lzwCodes_prefix_succ (input : ByteArray) :
+    ∀ (f bitpos nextCode codeSize prev : Nat),
+      lzwCodes input f bitpos nextCode codeSize prev <+:
+        lzwCodes input (f + 1) bitpos nextCode codeSize prev := by
+  intro f
+  induction f with
+  | zero => intros; exact List.nil_prefix
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev
+    rw [lzwCodes_succ input f bitpos nextCode codeSize prev,
+      lzwCodes_succ input (f + 1) bitpos nextCode codeSize prev]
+    cases hrc : lzwReadCode input bitpos codeSize with
+    | none => exact List.nil_prefix
+    | some cp =>
+      rcases cp with ⟨code, bitpos1⟩
+      simp only [hrc]
+      by_cases h257 : (code == 257) = true
+      · simp [h257]
+      · simp only [h257, Bool.false_eq_true, ↓reduceIte]
+        by_cases h256 : (code == 256) = true
+        · simp only [h256, ↓reduceIte]
+          exact ih bitpos1 258 9 4096
+        · simp only [h256, Bool.false_eq_true, ↓reduceIte]
+          by_cases hprev : (prev == 4096) = true
+          · simp only [hprev, ↓reduceIte]
+            by_cases hc256 : code ≥ 256
+            · simp [hc256]
+            · simp only [hc256, ↓reduceIte]
+              exact List.cons_prefix_cons.mpr ⟨rfl, ih bitpos1 nextCode codeSize code⟩
+          · simp only [hprev, Bool.false_eq_true, ↓reduceIte]
+            by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+            · simp [hbad]
+            · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
+              exact List.cons_prefix_cons.mpr ⟨rfl, ih bitpos1 _ _ _⟩
 
 /-- Cons-prefix from an equal head and a tail prefix. -/
 theorem prefix_cons_of_eq {a b : Nat} {l l' : List Nat} (h : a = b) (hl : l <+: l') :

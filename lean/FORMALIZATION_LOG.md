@@ -487,3 +487,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 26 (2026-12-09): lzwCodes fuel monotonicity
+
+- `Proofs/Lzw.lean`: `lzwCodes_succ` (one-step unfolding as a plain match)
+  and `lzwCodes_prefix_succ` - the code sequence at fuel `f` is a prefix of
+  the one at `f + 1` for the same cursor state, by induction using the
+  identical head step.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
