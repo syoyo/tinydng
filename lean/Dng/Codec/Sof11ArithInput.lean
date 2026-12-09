@@ -537,6 +537,21 @@ theorem sof11DecodeBytesFromInput_size (w : Nat) (ps : List Nat) (st : ArithInpu
     rw [sof11ScanBytes_size, bitsToDiffs_size,
       arithInputBits_length ps st bs st1 hb]
 
+/-- The byte-input SOF11 path multiplies the range by at most 256 per
+probability. -/
+theorem sof11DecodeBytesFromInput_range_le_mul_pow (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st')) :
+    st'.range ≤ st.range * 256 ^ ps.length := by
+  unfold sof11DecodeBytesFromInput at h
+  cases hb : arithInputBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨_, rfl⟩
+    exact arithInputBits_range_le_mul_pow ps st bs st1 hb
+
 /-- End-to-end byte-input SOF11 path: the output is two bytes per
 probability; the returned cursor stays inside the input, never moves
 backwards, and advances by at most one byte per probability; a code inside a
@@ -549,8 +564,9 @@ theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInpu
     (hne : ps ≠ []) :
     out.size = 2 * ps.length ∧ st'.pos ≤ st'.data.size ∧ st.pos ≤ st'.pos ∧
       st'.pos ≤ st.pos + ps.length ∧ st'.code < st'.range ∧ 0 < st'.range ∧
-      256 ≤ st'.range := by
+      256 ≤ st'.range ∧ st'.range ≤ st.range * 256 ^ ps.length := by
   have hsize : out.size = 2 * ps.length := sof11DecodeBytesFromInput_size w ps st h
+  have hrbound := sof11DecodeBytesFromInput_range_le_mul_pow w ps st h
   unfold sof11DecodeBytesFromInput at h
   cases hb : arithInputBits ps st with
   | none => simp [hb] at h
@@ -563,7 +579,8 @@ theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInpu
       arithInputBits_pos_le_length ps st bs st1 hb,
       arithInputBits_code_lt_range ps st bs st1 hb hcode,
       arithInputBits_range_pos ps st bs st1 hb hrange hcode,
-      arithInputBits_range_ge_256 ps st bs st1 hb hne hcode⟩
+      arithInputBits_range_ge_256 ps st bs st1 hb hne hcode,
+      hrbound⟩
 
 /-- The byte-input SOF11 path never modifies the input bytes. -/
 theorem sof11DecodeBytesFromInput_data (w : Nat) (ps : List Nat) (st : ArithInput)
@@ -579,20 +596,6 @@ theorem sof11DecodeBytesFromInput_data (w : Nat) (ps : List Nat) (st : ArithInpu
     rcases h with ⟨_, rfl⟩
     exact arithInputBits_data ps st bs st1 hb
 
-/-- The byte-input SOF11 path multiplies the range by at most 256 per
-probability. -/
-theorem sof11DecodeBytesFromInput_range_le_mul_pow (w : Nat) (ps : List Nat) (st : ArithInput)
-    {out : Array UInt8} {st' : ArithInput}
-    (h : sof11DecodeBytesFromInput w ps st = some (out, st')) :
-    st'.range ≤ st.range * 256 ^ ps.length := by
-  unfold sof11DecodeBytesFromInput at h
-  cases hb : arithInputBits ps st with
-  | none => simp [hb] at h
-  | some r =>
-    rcases r with ⟨bs, st1⟩
-    simp only [hb] at h
-    rcases h with ⟨_, rfl⟩
-    exact arithInputBits_range_le_mul_pow ps st bs st1 hb
 
 
 /-- End-to-end SOF11 byte path: the output is the scan bytes of the decoded

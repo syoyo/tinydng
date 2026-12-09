@@ -1036,3 +1036,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 75 (2026-12-09): range upper bound in the end-to-end spec
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_spec` now also
+  concludes `st'.range ≤ st.range * 256 ^ ps.length`; the bound lemma was
+  moved above the spec so it is available there.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
