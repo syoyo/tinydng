@@ -1307,3 +1307,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 101 (2026-12-09): get! form of the stable tag take
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_get!_stable` - each chunk tag
+  (as a get! index) equals the corresponding entry of the stable
+  `lzwCodes input (input.size * 8 + 1)` sequence.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
