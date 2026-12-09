@@ -508,3 +508,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 28 (2026-12-09): end-to-end range floor
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_spec` now takes
+  `ps ≠ []` and concludes `256 ≤ st'.range`, via
+  `arithInputBits_range_ge_256`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
