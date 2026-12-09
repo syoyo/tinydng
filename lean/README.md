@@ -166,7 +166,9 @@ pipeline).
   its low/high bytes into the output.  `ljpegDecodeBytes_size` then pins the
   decoded buffer to `2 * width * height * components` bytes.
   `ljpegDecodeBytes_rejects_sof0/sof1/sof2/sof11` pin the baseline,
-  progressive, and arithmetic-coded marker rejection paths;
+  progressive, and arithmetic-coded marker rejection paths (and
+  `ljpegDecodeBytes_rejects_no_soi` pins the SOI requirement of the entry
+  points, matching the C decoder);
   `parseJpeg_rejects_sof0/sof1/sof2/sof11` prove the marker-level rejection
   (SOI + SOF marker returns `none`) independently of the outer decoder.
   `lossySofMarkers` enumerates every non-SOF3 SOF variant (baseline,
@@ -189,6 +191,45 @@ pipeline).
   `decodeDynamic_size_le`, `decodeBlocksStep_size`/`decodeBlocks_size_le`,
   and `inflateZlib_size_le` bound every successful zlib/DEFLATE decode by
   its output cap.
+- `Proofs/Lzw.lean`: the LZW bit reader consumes exactly `codeSize` bits and
+  returns a value below `2 ^ codeSize` (`lzwReadCode_pos`/`lzwReadCode_lt`);
+  expansions are nonempty and their content is the dictionary chain
+  (`lzwExpand_content`); the loop invariant `LzwInv` (a well-formed
+  4096-entry dictionary) is preserved by resets and inserts; the threaded
+  chunk spec `lzwDecode_go_chunks_codes` tags each chunk with a valid
+  12-bit code and proves the tag sequence is a prefix of the cursor-mirroring
+  `lzwCodes` (`lzwCodes_prefix_add` is fuel monotonicity,
+  `lzwDecode_chunk_tags_eq_take` the exact take form). `lzwDecode_chunks_sum`
+  decomposes the decoded size into the chunk sizes, `lzwDecode_chunks_nonempty`
+  shows no chunk is empty, `lzwDecode_chunks_length_bound` bounds the chunk
+  count by `input.size * 8 / 9`, and `lzwDecode_mem_chunk_code` attributes
+  every output byte to an expansion of a valid code.
+- `Proofs/PackBits.lean`: the output is a prefix of the reference expansion
+  (`packbitsDecodeGo_spec`); `packbitsPacket`/`PacketOk` say a chunk is
+  exactly one packet's emission, and `packbitsDecode_chunks` proves the output
+  is a concatenation of such chunks. The tag list is exactly the first
+  `chunks.length` entries of the cursor sequence `packbitsTags`
+  (`packbitsDecode_chunks_tags_eq_take`, plus pointwise and get! forms); each
+  tag lies in `[2i, input.size)` (`packbitsTags_get!_interval`,
+  `packbitsDecode_chunk_tags_interval`), the chain is strictly increasing
+  (`packbitsTags_pairwise`), its length is at most the fuel and at most half
+  the input size (`packbitsTags_length_le_half`,
+  `packbitsDecode_chunks_length_le_half`), and `packbitsDecode_chunks_sum`
+  decomposes the decoded size into the packet sizes.
+- `Codec/Sof11.lean`, `Codec/Sof11Arithmetic.lean`, `Codec/Sof11ArithInput.lean`:
+  the SOF11 differential reconstruction `sof11Scan` produces samples below
+  65536 and its byte output is the little-endian byte-pair flatMap
+  (`sof11ScanBytes_toList`, `sof11ScanBytes_getElem`); each sample is
+  recoverable from its pair (`sof11ScanBytes_pair_toNat`) and the encoding is
+  injective on 16-bit scans (`sof11ScanBytes_inj`); the element at `i` is the
+  pixel computed from the first `i` differentials (`sof11Scan_getElem`,
+  `sof11Scan_extract_eq`). The arithmetic range-decoder kernel
+  (`arithBit`/`arithBits`, plus the renormalising `arithInputBit`/
+  `arithInputBits`) has machine-checked split cases, code-inside-range,
+  positivity and a 256 floor, strict-decrease and growth bounds, byte-cursor
+  containment/monotonicity/advance bounds, data preservation, and end-to-end
+  specs for `sof11DecodeBytes`/`sof11DecodeBytesFromInput` (including byte-pair
+  reconstruction).
 - `Proofs/Decode.lean` (size): `copyBlockBytes_size`, `copyBlockBytes_get`
   (the block copy writes exactly `ob` bytes at the destination and nothing
   else), `scatterBlock_size`, `decodeSegment_size`, and `decodeImage_size`

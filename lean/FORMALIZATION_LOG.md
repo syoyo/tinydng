@@ -1166,3 +1166,18 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 88 (2026-12-09): README inventory consolidation + final sweep
+
+- `README.md`: the machine-checked properties now list the LZW spec family
+  (chunk threading, code-sequence ties, size/sum and count bounds, byte
+  provenance), the PackBits family (packet provenance, cursor chain and
+  intervals, gap/count bounds, take and get! characterizations, size
+  decomposition), and the SOF11 family (scan/byte characterizations,
+  injectivity, arithmetic-kernel range/code/cursor invariants and end-to-end
+  specs). The LJPEG entry notes the SOI validation and its regression
+  theorem.
+- Final sweep on this tree: `lake clean && lake build` green (exit 0),
+  `check_no_sorry.sh` ok, `dngunit` all checks passed, `dngdiff` 1/1
+  colorchart and 11/11 generated, `dngfuzz --seed 11 --per-file 50`
+  0 divergences.
