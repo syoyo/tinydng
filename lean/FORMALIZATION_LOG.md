@@ -1067,3 +1067,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 78 (2026-12-09): PackBits tag gaps and a tighter count bound
+
+- `Proofs/PackBits.lean`: `packbitsTags_get!_ge` - the `j`-th tag is at
+  least `ip + 2j` (each emitted packet consumes at least two input bytes),
+  `packbitsTags_length_le_half` (`2 * length ≤ input.size + 1`) and
+  `packbitsDecode_chunks_length_le_half` for a full decode - a much tighter
+  bound than the fuel bound.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

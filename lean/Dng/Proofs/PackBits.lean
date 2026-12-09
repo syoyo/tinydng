@@ -1029,5 +1029,86 @@ theorem packbitsDecode_chunks_tags_eq_take_add {input : ByteArray} {outCap : Nat
   rw [← ht]
   exact (List.take_append_of_le_length hlen).symm
 
+
+private theorem list_get!_eq_getElem {α : Type} [Inhabited α] {l : List α} {i : Nat}
+    (h : i < l.length) : l[i]! = l[i] := by
+  rw [LawfulGetElem.getElem!_def, List.getElem?_eq_getElem h]
+
+theorem packbitsTags_get!_ge (input : ByteArray) :
+    ∀ (fuel ip j : Nat), j < (packbitsTags input fuel ip).length →
+      ip + 2 * j ≤ (packbitsTags input fuel ip)[j]! := by
+  intro fuel
+  induction fuel with
+  | zero => intro ip j hj; simp [packbitsTags] at hj
+  | succ f ih =>
+    intro ip j hj
+    rw [packbitsTags] at hj ⊢
+    by_cases hip : ip < input.size
+    · rw [if_pos hip] at hj ⊢
+      dsimp only at hj ⊢
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · rw [if_pos h128] at hj ⊢
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · rw [if_pos hn] at hj ⊢
+          cases j with
+          | zero => simp
+          | succ j =>
+            rw [List.getElem!_cons_succ]
+            simp only [List.length_cons] at hj
+            have := ih (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1)) j (by omega)
+            omega
+        · rw [if_neg hn] at hj ⊢
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · rw [if_pos hnoop] at hj ⊢
+            have := ih (ip + 1) j hj
+            omega
+          · rw [if_neg hnoop] at hj ⊢
+            cases j with
+            | zero => simp
+            | succ j =>
+              rw [List.getElem!_cons_succ]
+              simp only [List.length_cons] at hj
+              have := ih (ip + 2) j (by omega)
+              omega
+      · rw [if_neg h128] at hj ⊢
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        rw [if_pos hn] at hj ⊢
+        cases j with
+        | zero => simp
+        | succ j =>
+          rw [List.getElem!_cons_succ]
+          simp only [List.length_cons] at hj
+          have := ih (ip + 1 + ((((input.get! ip).toNat : Int) - 0).toNat + 1)) j (by omega)
+          omega
+    · rw [if_neg hip] at hj
+      simp at hj
+
+theorem packbitsTags_length_le_half (input : ByteArray) (fuel ip : Nat) :
+    2 * (packbitsTags input fuel ip).length ≤ input.size + 1 := by
+  by_cases hlen : (packbitsTags input fuel ip).length = 0
+  · omega
+  · have hj : (packbitsTags input fuel ip).length - 1 <
+        (packbitsTags input fuel ip).length := by omega
+    have hge := packbitsTags_get!_ge input fuel ip _ hj
+    have hmem : (packbitsTags input fuel ip)[(packbitsTags input fuel ip).length - 1]! ∈
+        packbitsTags input fuel ip := by
+      rw [list_get!_eq_getElem hj]
+      exact List.getElem_mem hj
+    have hlt := packbitsTags_lt input fuel ip _ hmem
+    omega
+
+theorem packbitsDecode_chunks_length_le_half {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      2 * chunks.length ≤ input.size + 1 := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := packbitsDecode_chunks_tags h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := List.IsPrefix.length_le hcp
+  rw [List.length_map] at hlen
+  have hb := packbitsTags_length_le_half input (input.size + 1) 0
+  omega
+
 end Dng
 
