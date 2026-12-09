@@ -1256,3 +1256,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 96 (2026-12-09): LZW code sequence is eventually constant
+
+- `Proofs/Lzw.lean`: `lzwCodes_eq_stable_of_le` - any fuel `f ≥ input.size *
+  8 + 1` yields the same code sequence as the stable fuel (from
+  `lzwCodes_stable_of`), the eventual-constancy form of the earlier
+  decoder-fuel lemma.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

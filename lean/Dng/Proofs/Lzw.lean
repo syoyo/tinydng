@@ -1715,4 +1715,14 @@ theorem lzwDecode_chunk_tags_eq_take_stable {input : ByteArray} {outCap : Nat}
   refine ⟨chunks, hc1, hc2, ?_⟩
   rw [htake, lzwCodes_eq_stable]
 
+
+/-- Any fuel past the threshold gives the stable code sequence. -/
+theorem lzwCodes_eq_stable_of_le (input : ByteArray) {f : Nat}
+    (hf : input.size * 8 + 1 ≤ f) :
+    lzwCodes input f 0 258 9 4096 = lzwCodes input (input.size * 8 + 1) 0 258 9 4096 := by
+  have h := lzwCodes_stable_of input (f - (input.size * 8 + 1)) (input.size * 8 + 1)
+    0 258 9 4096 (by omega) (by omega)
+  rw [Nat.add_sub_of_le hf] at h
+  exact h.symm
+
 end Dng
