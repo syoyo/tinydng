@@ -976,3 +976,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 69 (2026-12-09): LZW tag take is fuel-independent
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_eq_take_add` - the tag list is
+  also `(lzwCodes ...).take chunks.length` at any larger fuel, since the code
+  sequence extends monotonically (`lzwCodes_prefix_add`) and the tag list is
+  no longer than the sequence.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

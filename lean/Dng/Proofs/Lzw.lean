@@ -1404,4 +1404,25 @@ theorem lzwDecode_mem_chunk_code {input : ByteArray} {outCap : Nat} {out : Array
       subst hvf
       exact ⟨pfx, sfx, p.2, s, htags p hp, hexp, Or.inr hfc⟩
 
+
+/-- The tag list is also the take of the code sequence at any larger fuel. -/
+theorem lzwDecode_chunk_tags_eq_take_add {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) (k : Nat) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      chunks.map Prod.snd =
+        (lzwCodes input (input.size * 8 + outCap + 16 + k) 0 258 9 4096).take chunks.length := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := lzwDecode_chunk_tags_eq_take h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen : chunks.length ≤
+      (lzwCodes input (input.size * 8 + outCap + 16) 0 258 9 4096).length := by
+    have := congrArg List.length htake
+    simp only [List.length_map, List.length_take] at this
+    omega
+  rw [htake]
+  rcases lzwCodes_prefix_add input k (input.size * 8 + outCap + 16) 0 258 9 4096 with ⟨t, ht⟩
+  rw [← ht]
+  exact (List.take_append_of_le_length hlen).symm
+
 end Dng
