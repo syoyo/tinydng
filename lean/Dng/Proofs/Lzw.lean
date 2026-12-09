@@ -784,4 +784,38 @@ theorem lzwDecode_mem_chunk {input : ByteArray} {outCap : Nat} {out : Array UInt
       exact ⟨pfx, sfx, _, s, hexp, Or.inr hfc⟩
 
 
+/-- With a well-formed dictionary, extra fuel does not change a chain: every
+chain from `c` terminates within `c + 1` steps. -/
+theorem lzwChain_stable {pfx : Array Nat} {sfx : Array UInt8}
+    (hwf : ∀ c, 256 ≤ c → c < 4096 → pfx[c]! < c) :
+    ∀ (c fuel : Nat), c < 4096 → c + 1 ≤ fuel →
+      lzwChain pfx sfx fuel c = lzwChain pfx sfx (c + 1) c := by
+  intro c
+  induction c using Nat.strongRecOn with
+  | ind c ih =>
+    intro fuel hc hfuel
+    by_cases h256 : c < 256
+    · have h1 : lzwChain pfx sfx fuel c = [UInt8.ofNat c] := by
+        cases fuel with
+        | zero => omega
+        | succ f => rw [show f + 1 = Nat.succ f from rfl, lzwChain_succ, if_pos h256]
+      have h2 : lzwChain pfx sfx (c + 1) c = [UInt8.ofNat c] := by
+        rw [lzwChain_succ, if_pos h256]
+      rw [h1, h2]
+    · have hc' : 256 ≤ c := by omega
+      have hlt := hwf c hc' hc
+      cases fuel with
+      | zero => omega
+      | succ f =>
+        have h2 : lzwChain pfx sfx (c + 1) c = lzwChain pfx sfx c pfx[c]! ++ [sfx[c]!] := by
+          rw [lzwChain_succ]
+          rw [if_neg h256, if_pos hc]
+        rw [lzwChain_succ]
+        rw [if_neg h256, if_pos hc]
+        rw [h2]
+        exact congrArg (fun t => t ++ [sfx[c]!])
+          ((ih (pfx[c]!) hlt f (by omega) (by omega)).trans
+            (ih (pfx[c]!) hlt c (by omega) (by omega)).symm)
+
+
 end Dng
