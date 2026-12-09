@@ -372,3 +372,14 @@ Validation sweep after pass 14 (same day):
 - `dngdiff` over the 9 real fixtures present in the checkout: 9/9 images
   matched the C oracle.
 
+
+### Pass 15 (2026-12-09): arithmetic-kernel range invariant
+
+- `Codec/Sof11Arithmetic.lean`: `arithBit_code_lt_range` - a successful
+  arithmetic decision preserves `code < range` (the split branch is the
+  branch condition itself; the other branch uses
+  `Nat.sub_lt_sub_right` with `split ≤ code`), and
+  `arithBits_code_lt_range` - the fold over a probability list preserves it.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

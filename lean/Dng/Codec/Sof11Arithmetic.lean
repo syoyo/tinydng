@@ -63,6 +63,23 @@ theorem arithBit_range_le (p : Nat) (st : ArithState) (b : Bool) (st' : ArithSta
     · cases h
       exact Nat.sub_le _ _
 
+/-- A successful arithmetic decision keeps the code inside the current range. -/
+theorem arithBit_code_lt_range (p : Nat) (st : ArithState) (b : Bool) (st' : ArithState)
+    (h : arithBit p st = some (b, st')) (hcode : st.code < st.range) :
+    st'.code < st'.range := by
+  unfold arithBit at h
+  dsimp only at h
+  split at h
+  · simp at h
+  · rename_i hguard
+    split at h
+    · rename_i hlt
+      cases h
+      exact hlt
+    · rename_i hnlt
+      cases h
+      exact Nat.sub_lt_sub_right (by omega) hcode
+
 
 
 /-- A decoded arithmetic bit stream has exactly one bit per probability. -/
@@ -87,6 +104,30 @@ theorem arithBits_length (ps : List Nat) :
         simp only [Option.some.injEq, Prod.mk.injEq] at h
         rcases h with ⟨rfl, rfl⟩
         simp [ih st1 bs1 st2 hr]
+
+/-- Decoding a probability list preserves the code-inside-range invariant. -/
+theorem arithBits_code_lt_range (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') → st.code < st.range →
+      st'.code < st'.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h hcode
+    simp [arithBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact hcode
+  | cons p ps ih =>
+    intro st bs st' h hcode
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact ih st1 bs1 st2 hr (arithBit_code_lt_range p st b st1 hb hcode)
 
 
 
