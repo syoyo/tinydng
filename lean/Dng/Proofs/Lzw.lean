@@ -1339,4 +1339,24 @@ theorem lzwDecode_chunk_tags_getElem {input : ByteArray} {outCap : Nat} {out : A
     rw [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi'] at hsome
     simpa using hsome
 
+
+/-- No chunk of a successful LZW decode is empty: every chunk is a
+dictionary expansion (possibly with one appended first character). -/
+theorem lzwDecode_chunks_nonempty {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      (∀ p ∈ chunks, p.1 ≠ []) := by
+  obtain ⟨chunks, hc1, hc2, _⟩ := lzwDecode_chunks_codes h
+  refine ⟨chunks, hc1, hc2, fun p hp => ?_⟩
+  rcases hc2 p hp with ⟨pfx, sfx, hexp⟩ | ⟨pfx, sfx, s, fc, hexp, hfc, heq⟩
+  · intro hnil
+    have hne := lzwExpand_nonempty hexp
+    rw [hnil] at hne
+    simp at hne
+  · intro hnil
+    rw [heq] at hnil
+    simp at hnil
+
 end Dng

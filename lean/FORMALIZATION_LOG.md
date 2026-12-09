@@ -903,3 +903,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 63 (2026-12-09): LZW chunks are nonempty
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunks_nonempty` - every chunk of a
+  successful decode is nonempty, since an expansion is nonempty
+  (`lzwExpand_nonempty`) and appending one first character keeps it so.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
