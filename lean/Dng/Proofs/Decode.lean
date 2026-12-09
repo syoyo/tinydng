@@ -1410,4 +1410,19 @@ theorem stripSegment_coords (st : ParsedIFD) (img : ImageInfo) (h rows strips i 
   simpa [Nat.mul_comm] using Nat.div_add_mod i strips
 
 
+theorem stripSegment_plane (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat)
+    (hstrips : 0 < strips) (hplane : i / strips < 2 ^ 16) :
+    (stripSegment st img h rows strips i).plane.toNat = i / strips := by
+  unfold stripSegment
+  dsimp only
+  rw [if_pos hstrips, UInt16.toNat_ofNat', Nat.mod_eq_of_lt hplane]
+
+theorem stripSegment_y (st : ParsedIFD) (img : ImageInfo) (h rows strips i : Nat)
+    (hstrips : 0 < strips) (hy : (i % strips) * rows < 2 ^ 32) :
+    (stripSegment st img h rows strips i).y.toNat = (i % strips) * rows := by
+  unfold stripSegment
+  dsimp only
+  rw [if_pos hstrips, UInt32.toNat_ofNat', Nat.mod_eq_of_lt hy]
+
+
 end Dng
