@@ -719,3 +719,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 46 (2026-12-09): SOF11 byte-level characterization
+
+- `Codec/Sof11.lean`: `sof11ScanBytes_toList` - the byte output is the
+  `flatMap` of the sample list into `[low byte, high byte]` pairs
+  (little endian), via `foldl_push2_content`; `sof11ScanBytes_mem` - every
+  output byte is the low or high byte of some scanned sample.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

@@ -82,6 +82,18 @@ private theorem foldl_push2_size {α β : Type} (l : List α) (init : Array β)
     simp [Array.size_push]
     omega
 
+private theorem foldl_push2_content (l : List Nat) (out : Array UInt8) :
+    (l.foldl (fun out v => (out.push (UInt8.ofNat (v &&& 255))).push
+        (UInt8.ofNat ((v >>> 8) &&& 255))) out).toList =
+      out.toList ++ l.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) := by
+  induction l generalizing out with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.foldl_cons]
+    rw [ih, Array.toList_push, Array.toList_push, List.flatMap_cons]
+    simp [List.append_assoc]
+
 /-- End-to-end SOF11 pixel path: differential symbols -> sequential
 predictor/reconstruction -> little-endian 16-bit sample bytes. -/
 def sof11ScanBytes (w : Nat) (diffs : Array Int) : Array UInt8 :=
@@ -335,5 +347,31 @@ theorem sof11Scan_getElem_lt_65536 (w : Nat) (diffs : Array Int) {i : Nat}
     (hi : i < diffs.size) :
     (sof11Scan w diffs)[i]'(by rw [sof11Scan_size]; exact hi) < 65536 :=
   (sof11Scan_getElem_bounds w diffs hi).1
+
+
+/-- Byte-level content of the SOF11 scan: each sample contributes its low
+byte followed by its high byte (little endian). -/
+theorem sof11ScanBytes_toList (w : Nat) (diffs : Array Int) :
+    (sof11ScanBytes w diffs).toList =
+      (sof11Scan w diffs).toList.flatMap
+        (fun v => [UInt8.ofNat (v &&& 255), UInt8.ofNat ((v >>> 8) &&& 255)]) := by
+  unfold sof11ScanBytes
+  rw [foldl_push2_content]
+  simp
+
+/-- Every output byte of the SOF11 byte path is the low or high byte of some
+scanned sample. -/
+theorem sof11ScanBytes_mem (w : Nat) (diffs : Array Int) {b : UInt8}
+    (hb : b ∈ (sof11ScanBytes w diffs).toList) :
+    ∃ v ∈ (sof11Scan w diffs).toList,
+      b = UInt8.ofNat (v &&& 255) ∨ b = UInt8.ofNat ((v >>> 8) &&& 255) := by
+  rw [sof11ScanBytes_toList] at hb
+  rw [List.mem_flatMap] at hb
+  obtain ⟨v, hv, hb⟩ := hb
+  refine ⟨v, hv, ?_⟩
+  simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hb
+  rcases hb with rfl | rfl
+  · exact Or.inl rfl
+  · exact Or.inr rfl
 
 end Dng
