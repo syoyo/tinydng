@@ -1166,5 +1166,18 @@ theorem packbitsDecode_chunks_tags_map_get! {input : ByteArray} {outCap : Nat}
   rw [htake, list_get!_eq_getElem htake_i, list_get!_eq_getElem hlen]
   exact List.getElem_take
 
+
+/-- The decoded size is the sum of the packet chunk sizes. -/
+theorem packbitsDecode_chunks_sum {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, PacketOk input p.2 p.1) ∧
+      out.size = (chunks.map (fun p => p.1.length)).sum := by
+  obtain ⟨chunks, hc1, hc2⟩ := packbitsDecode_chunks h
+  refine ⟨chunks, hc1, hc2, ?_⟩
+  have hlen := congrArg List.length hc1
+  simpa [List.length_flatten, List.length_map, Array.length_toList, Function.comp_def] using hlen
+
 end Dng
 
