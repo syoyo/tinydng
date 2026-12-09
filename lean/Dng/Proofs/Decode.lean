@@ -1381,4 +1381,16 @@ theorem dstSample_same_cell {s1 s2 : Segment} {sel1 sel2 : Nat → Nat}
   exact ⟨hsel, hx, hy⟩
 
 
+/-- Grid locations are injective within a stride block: two locations whose
+cells contain the same offset are equal. -/
+theorem gridLoc_inj {stride loc1 loc2 d1 d2 : Nat} (hstride : 0 < stride)
+    (h : loc1 * stride + d1 = loc2 * stride + d2) (hd1 : d1 < stride) (hd2 : d2 < stride) :
+    loc1 = loc2 := by
+  have e1 : loc1 = (loc1 * stride + d1) / stride := by
+    rw [mul_add_div' _ _ _ hstride, Nat.div_eq_of_lt hd1, Nat.add_zero]
+  have e2 : loc2 = (loc2 * stride + d2) / stride := by
+    rw [mul_add_div' _ _ _ hstride, Nat.div_eq_of_lt hd2, Nat.add_zero]
+  rw [e1, e2, h]
+
+
 end Dng
