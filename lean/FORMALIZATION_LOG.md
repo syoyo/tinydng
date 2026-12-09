@@ -827,3 +827,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 56 (2026-12-09): ArithState end-to-end byte-pair reconstruction
+
+- `Codec/Sof11Arithmetic.lean`: `sof11DecodeBytes_pair_toNat` - a successful
+  `sof11DecodeBytes` exposes the bit stream, gives
+  `out = sof11ScanBytes w (bitsToDiffs bs)`, and every 16-bit sample is
+  recoverable from its little-endian byte pair (the ArithState analogue of
+  the ArithInput theorem).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
