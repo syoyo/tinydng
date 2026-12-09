@@ -1256,4 +1256,19 @@ theorem lzwDecode_chunks_codes {input : ByteArray} {outCap : Nat} {out : Array U
       #[] _ _ out lzwInv_init (by simp) (by omega) h
   exact ⟨chunks, by simpa using hc1, hc2, hcp⟩
 
+/-- Every code tag in the chunk sequence of a successful LZW decode is a
+valid 12-bit code. -/
+theorem lzwDecode_chunk_tags_lt_4096 {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      (∀ p ∈ chunks, p.2 < 4096) := by
+  obtain ⟨chunks, hc1, hc2, hcp⟩ := lzwDecode_chunks_codes h
+  exact ⟨chunks, hc1, hc2, fun p hp => by
+    have hmem : p.2 ∈ chunks.map Prod.snd := by
+      rw [List.mem_map]
+      exact ⟨p, hp, rfl⟩
+    exact lzwCodes_lt_4096 input _ 0 258 9 4096 (by omega) p.2 (List.IsPrefix.mem hmem hcp)⟩
+
 end Dng

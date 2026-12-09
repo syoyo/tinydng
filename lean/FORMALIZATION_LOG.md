@@ -543,3 +543,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 31 (2026-12-09): LZW chunk tags are 12-bit codes
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_lt_4096` - every code tag in the
+  chunk sequence of a successful decode is below 4096, combining the
+  `lzwCodes` prefix relation with `lzwCodes_lt_4096` and
+  `List.IsPrefix.mem`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
