@@ -1800,4 +1800,88 @@ theorem tileSegment_coords (st : ParsedIFD) (img : ImageInfo) (w h tw tl across 
   omega
 
 
+theorem tileSegment_w_le (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (hacross : 0 < across) (hper : 0 < perPlane)
+    (hw32 : w < 2 ^ 32) (htw32 : tw < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).w.toNat ≤ tw := by
+  unfold tileSegment
+  dsimp only
+  rw [if_pos (show perPlane > 0 by omega), if_pos (show across > 0 by omega)]
+  split
+  · rename_i hlt
+    rw [Bool.and_eq_true] at hlt
+    simp only [UInt32.toNat_ofNat']
+    have h2 : w - (i % perPlane % across) * tw < tw := by simpa using hlt.2
+    have hmod := Nat.mod_le (w - (i % perPlane % across) * tw) (2 ^ 32)
+    omega
+  · simpa using Nat.mod_le tw (2 ^ 32)
+
+theorem tileSegment_h_le (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i : Nat)
+    (hacross : 0 < across) (hper : 0 < perPlane)
+    (hh32 : h < 2 ^ 32) (htl32 : tl < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).h.toNat ≤ tl := by
+  unfold tileSegment
+  dsimp only
+  rw [if_pos (show perPlane > 0 by omega), if_pos (show across > 0 by omega)]
+  split
+  · rename_i hlt
+    rw [Bool.and_eq_true] at hlt
+    simp only [UInt32.toNat_ofNat']
+    have h2 : h - (i % perPlane / across) * tl < tl := by simpa using hlt.2
+    have hmod := Nat.mod_le (h - (i % perPlane / across) * tl) (2 ^ 32)
+    omega
+  · simpa using Nat.mod_le tl (2 ^ 32)
+
+/-- Two destination witnesses on distinct tile segments cannot share a byte. -/
+theorem tileSegment_overlap {st : ParsedIFD} {img : ImageInfo}
+    {w h tw tl across perPlane i j dxi dyi dxj dyj : Nat}
+    (htw : 0 < tw) (htl : 0 < tl) (hacross : 0 < across) (hper : 0 < perPlane)
+    (hw32 : w < 2 ^ 32) (hh32 : h < 2 ^ 32) (htw32 : tw < 2 ^ 32) (htl32 : tl < 2 ^ 32)
+    (hpi : i / perPlane < 2 ^ 16) (hpj : j / perPlane < 2 ^ 16)
+    (hxi : (i % perPlane % across) * tw < 2 ^ 32)
+    (hxj : (j % perPlane % across) * tw < 2 ^ 32)
+    (hyi : (i % perPlane / across) * tl < 2 ^ 32)
+    (hyj : (j % perPlane / across) * tl < 2 ^ 32)
+    (hdxi : dxi < (tileSegment st img w h tw tl across perPlane i).w.toNat)
+    (hdyi : dyi < (tileSegment st img w h tw tl across perPlane i).h.toNat)
+    (hdxj : dxj < (tileSegment st img w h tw tl across perPlane j).w.toNat)
+    (hdyj : dyj < (tileSegment st img w h tw tl across perPlane j).h.toNat)
+    (hxcell : (tileSegment st img w h tw tl across perPlane i).x.toNat + dxi =
+      (tileSegment st img w h tw tl across perPlane j).x.toNat + dxj)
+    (hycell : (tileSegment st img w h tw tl across perPlane i).y.toNat + dyi =
+      (tileSegment st img w h tw tl across perPlane j).y.toNat + dyj)
+    (hplane : (tileSegment st img w h tw tl across perPlane i).plane.toNat =
+      (tileSegment st img w h tw tl across perPlane j).plane.toNat) :
+    i = j := by
+  have hwi := tileSegment_w_le st img w h tw tl across perPlane i hacross hper hw32 htw32
+  have hwj := tileSegment_w_le st img w h tw tl across perPlane j hacross hper hw32 htw32
+  have hhi := tileSegment_h_le st img w h tw tl across perPlane i hacross hper hh32 htl32
+  have hhj := tileSegment_h_le st img w h tw tl across perPlane j hacross hper hh32 htl32
+  have hxl := tileSegment_x st img w h tw tl across perPlane i hacross hper hxi
+  have hxr := tileSegment_x st img w h tw tl across perPlane j hacross hper hxj
+  have hyl := tileSegment_y st img w h tw tl across perPlane i hacross hper hyi
+  have hyr := tileSegment_y st img w h tw tl across perPlane j hacross hper hyj
+  have hcol : i % perPlane % across = j % perPlane % across := by
+    rw [hxl, hxr] at hxcell
+    exact gridLoc_inj htw hxcell (Nat.lt_of_lt_of_le hdxi hwi) (Nat.lt_of_lt_of_le hdxj hwj)
+  have hrow : i % perPlane / across = j % perPlane / across := by
+    rw [hyl, hyr] at hycell
+    exact gridLoc_inj htl hycell (Nat.lt_of_lt_of_le hdyi hhi) (Nat.lt_of_lt_of_le hdyj hhj)
+  have hloc : i % perPlane = j % perPlane := by
+    rw [← Nat.div_add_mod (i % perPlane) across, ← Nat.div_add_mod (j % perPlane) across,
+      hrow, hcol]
+  have hp : i / perPlane = j / perPlane := by
+    rw [tileSegment_plane st img w h tw tl across perPlane i hper hpi,
+      tileSegment_plane st img w h tw tl across perPlane j hper hpj] at hplane
+    exact hplane
+  have e1 : i / perPlane * perPlane + i % perPlane = i := by
+    rw [Nat.mul_comm]
+    exact Nat.div_add_mod i perPlane
+  have e2 : j / perPlane * perPlane + j % perPlane = j := by
+    rw [Nat.mul_comm]
+    exact Nat.div_add_mod j perPlane
+  rw [hp, hloc] at e1
+  exact e1.trans e2.symm
+
+
 end Dng
