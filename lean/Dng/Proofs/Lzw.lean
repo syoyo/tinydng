@@ -509,4 +509,121 @@ theorem lzwExpand_byte (pfx : Array Nat) (sfx : Array UInt8) (c : Nat) (hc : c <
   rw [Array.reverse_push]
   simp
 
+/-- A chunk of a decoded stream is a dictionary expansion, possibly with the
+KwKwK first character appended. -/
+def ChunkOk (c : List UInt8) : Prop :=
+  (∃ pfx0 sfx0 code, lzwExpand pfx0 sfx0 code = some c.toArray) ∨
+  (∃ pfx0 sfx0 code s fc, lzwExpand pfx0 sfx0 code = some s ∧
+    lzwFirstChar pfx0 code = some fc ∧ c = s.toList ++ [fc])
+
+theorem lzwDecode_go_chunks (input : ByteArray) (outCap : Nat) :
+    ∀ (fuel bitpos nextCode codeSize prev : Nat)
+      (out : Array UInt8) (pfx : Array Nat) (sfx : Array UInt8) (out' : Array UInt8),
+      lzwDecode.go input outCap fuel bitpos nextCode codeSize prev out pfx sfx = some out' →
+      ∃ chunks : List (List UInt8), out'.toList = out.toList ++ chunks.flatten ∧ ∀ c ∈ chunks, ChunkOk c := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' h
+    simp [lzwDecode.go] at h
+    subst h
+    exact ⟨[], by simp, fun c hc => absurd hc (by simp)⟩
+  | succ f ih =>
+    intro bitpos nextCode codeSize prev out pfx sfx out' h
+    unfold lzwDecode.go at h
+    by_cases hdone : (out.size >= outCap && outCap != 0) = true
+    · simp only [hdone, ↓reduceIte, Option.some.injEq] at h
+      subst h
+      exact ⟨[], by simp, fun c hc => absurd hc (by simp)⟩
+    · simp only [hdone, Bool.false_eq_true, ↓reduceIte] at h
+      cases hrc : lzwReadCode input bitpos codeSize with
+      | none =>
+        simp only [hrc, Option.some.injEq] at h
+        subst h
+        exact ⟨[], by simp, fun c hc => absurd hc (by simp)⟩
+      | some cp =>
+        rcases cp with ⟨code, bitpos1⟩
+        simp only [hrc] at h
+        by_cases h257 : (code == 257) = true
+        · simp only [h257, ↓reduceIte, Option.some.injEq] at h
+          subst h
+          exact ⟨[], by simp, fun c hc => absurd hc (by simp)⟩
+        · simp only [h257, Bool.false_eq_true, ↓reduceIte] at h
+          by_cases h256 : (code == 256) = true
+          · simp only [h256, ↓reduceIte] at h
+            exact ih bitpos1 258 9 4096 out pfx sfx out' h
+          · simp only [h256, Bool.false_eq_true, ↓reduceIte] at h
+            by_cases hprev : (prev == 4096) = true
+            · simp only [hprev, ↓reduceIte] at h
+              by_cases hc256 : code ≥ 256
+              · simp [hc256] at h
+              · simp only [hc256, ↓reduceIte] at h
+                by_cases hfull : out.size + 1 > outCap
+                · simp [hfull] at h
+                · simp only [hfull, ↓reduceIte] at h
+                  obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code
+                    (out.push (UInt8.ofNat code)) pfx sfx out' h
+                  exact ⟨[UInt8.ofNat code] :: chunks, by rw [hc1]; simp [List.flatten_cons], fun c hc => by
+                    rcases List.mem_cons.mp hc with rfl | hc
+                    · exact Or.inl ⟨pfx, sfx, code, lzwExpand_byte pfx sfx code (by omega)⟩
+                    · exact hc2 c hc⟩
+            · simp only [hprev, Bool.false_eq_true, ↓reduceIte] at h
+              by_cases hbad : (!(code == nextCode) && code > nextCode) = true
+              · simp [hbad] at h
+              · simp only [hbad, Bool.false_eq_true, ↓reduceIte] at h
+                by_cases hkw : (code == nextCode) = true
+                · simp only [hkw, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    cases hfc : lzwFirstChar pfx prev <;> simp only [hfc] at h
+                    · split at h
+                      · contradiction
+                      · rename_i hfull
+                        split at h
+                        · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                          exact ⟨s.toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inl ⟨pfx, sfx, _, by simpa using hexp⟩
+                          · exact hc2 c hc⟩
+                        · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                          exact ⟨s.toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inl ⟨pfx, sfx, _, by simpa using hexp⟩
+                          · exact hc2 c hc⟩
+                    · rename_i fc
+                      split at h
+                      · contradiction
+                      · rename_i hfull
+                        split at h
+                        · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                          exact ⟨(s.push fc).toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inr ⟨pfx, sfx, _, s, fc, hexp, hfc, Array.toList_push⟩
+                          · exact hc2 c hc⟩
+                        · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                          exact ⟨(s.push fc).toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inr ⟨pfx, sfx, _, s, fc, hexp, hfc, Array.toList_push⟩
+                          · exact hc2 c hc⟩
+                · simp only [hkw, Bool.false_eq_true, ↓reduceIte] at h
+                  split at h
+                  · contradiction
+                  · rename_i s hexp
+                    split at h
+                    · contradiction
+                    · rename_i hfull
+                      split at h
+                      · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 (nextCode + 1) _ code _ _ _ out' h
+                        exact ⟨s.toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inl ⟨pfx, sfx, _, by simpa using hexp⟩
+                          · exact hc2 c hc⟩
+                      · obtain ⟨chunks, hc1, hc2⟩ := ih bitpos1 nextCode codeSize code _ pfx sfx out' h
+                        exact ⟨s.toList :: chunks, by rw [hc1]; rw [foldl_push_array_toList]; rw [List.flatten_cons]; rw [List.append_assoc], fun c hc => by
+                          rcases List.mem_cons.mp hc with rfl | hc
+                          · exact Or.inl ⟨pfx, sfx, _, by simpa using hexp⟩
+                          · exact hc2 c hc⟩
+
+
 end Dng
