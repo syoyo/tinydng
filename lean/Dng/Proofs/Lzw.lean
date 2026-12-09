@@ -323,4 +323,20 @@ theorem lzwExpand_some {pfx : Array Nat} {sfx : Array UInt8}
   exact hgen 4096 c #[] hc (by omega)
 
 
+/-- A dictionary update `pfx[nextCode] := prev` with `prev < nextCode` keeps
+well-formedness (entries above 255 point at smaller codes). -/
+theorem dict_set_ok {pfx : Array Nat}
+    (hwf : ∀ c, 256 ≤ c → c < 4096 → pfx[c]! < c)
+    {nextCode prev : Nat} (hprev : prev < nextCode) (hnext : nextCode < 4096)
+    (hsize : pfx.size = 4096) :
+    ∀ c, 256 ≤ c → c < 4096 → (pfx.set! nextCode prev)[c]! < c := by
+  intro c hc1 hc2
+  by_cases h : c = nextCode
+  · subst h
+    rw [Array.getElem!_set!_self _ _ _ (by omega)]
+    exact hprev
+  · rw [Array.getElem!_set!_ne _ _ _ _ (by omega)]
+    exact hwf c hc1 hc2
+
+
 end Dng
