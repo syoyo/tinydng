@@ -708,3 +708,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 45 (2026-12-09): in-bounds SOF11 scan value bounds
+
+- `Codec/Sof11.lean`: `sof11Scan_getElem_bounds` - for `i < diffs.size`, the
+  scanned sample is below 65536 and the predictor that produced it lies in
+  `[0, 65536)` (combining `sof11Scan_getElem`, `sof11Predict_bounds` and
+  `sof11Scan_lt_65536` on the extracted prefix); `sof11Scan_getElem_lt_65536`
+  is the value-bound projection.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

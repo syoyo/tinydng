@@ -315,4 +315,25 @@ theorem sof11Scan_getElem (w : Nat) (diffs : Array Int) {i : Nat} (hi : i < diff
   rw [← get!_eq_getElem_of_lt (a := sof11Scan w diffs) (i := i) (by rw [hsize]; exact hi)]
   exact sof11Scan_get! w diffs hi
 
+
+/-- In-bounds scan value and predictor bounds: the sample is a 16-bit value
+and the predictor that produced it is in range too. -/
+theorem sof11Scan_getElem_bounds (w : Nat) (diffs : Array Int) {i : Nat}
+    (hi : i < diffs.size) :
+    (sof11Scan w diffs)[i]'(by rw [sof11Scan_size]; exact hi) < 65536 ∧
+      0 ≤ sof11Predict w (sof11Scan w (diffs.extract 0 i)) i ∧
+      sof11Predict w (sof11Scan w (diffs.extract 0 i)) i < 65536 := by
+  have hpre : ∀ v ∈ sof11Scan w (diffs.extract 0 i), v < 65536 :=
+    sof11Scan_lt_65536 w _
+  have hpred := sof11Predict_bounds w (sof11Scan w (diffs.extract 0 i)) i hpre
+  refine ⟨?_, hpred⟩
+  rw [sof11Scan_getElem w diffs hi]
+  exact sof11Pixel_lt_65536 w _ i _
+
+/-- Every in-bounds scanned sample is a 16-bit value. -/
+theorem sof11Scan_getElem_lt_65536 (w : Nat) (diffs : Array Int) {i : Nat}
+    (hi : i < diffs.size) :
+    (sof11Scan w diffs)[i]'(by rw [sof11Scan_size]; exact hi) < 65536 :=
+  (sof11Scan_getElem_bounds w diffs hi).1
+
 end Dng
