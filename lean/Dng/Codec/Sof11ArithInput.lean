@@ -306,4 +306,23 @@ theorem sof11DecodeBytesFromInput_size (w : Nat) (ps : List Nat) (st : ArithInpu
     rw [sof11ScanBytes_size, bitsToDiffs_size,
       arithInputBits_length ps st bs st1 hb]
 
+/-- End-to-end byte-input SOF11 path: the output is two bytes per
+probability, and the returned cursor stays inside the input and never moves
+backwards. -/
+theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st'))
+    (hpos : st.pos ≤ st.data.size) :
+    out.size = 2 * ps.length ∧ st'.pos ≤ st'.data.size ∧ st.pos ≤ st'.pos := by
+  have hsize : out.size = 2 * ps.length := sof11DecodeBytesFromInput_size w ps st h
+  unfold sof11DecodeBytesFromInput at h
+  cases hb : arithInputBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact ⟨hsize, arithInputBits_pos_le ps st bs st1 hb hpos,
+      arithInputBits_pos_mono ps st bs st1 hb⟩
+
 end Dng

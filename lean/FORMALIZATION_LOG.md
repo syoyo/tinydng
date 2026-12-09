@@ -440,3 +440,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 21 (2026-12-09): end-to-end byte-input SOF11 invariant
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_spec` composes the
+  size theorem with the cursor invariants: output size is `2 * ps.length`,
+  the returned cursor is within the input, and it never moved backwards.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
