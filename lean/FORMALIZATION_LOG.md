@@ -643,3 +643,24 @@ Validation sweep after pass 14 (same day):
   4400 mutants, 0 divergences.
 - Totals since the SOI fix: 13 seeds, 11550 mutants, no model/C divergence.
   No further fix or classification was needed.
+
+### Pass 40 (2026-12-09): deep dngfuzz sweep (per-file 500) and divergence classification
+
+- Runs: seeds 100, 2024, 7, 1234, 777 at `--per-file 500` -> 27500 mutants,
+  6 divergences. Seeds 100 and 2024 were clean (0).
+- All six are `lean-reject/c-accept` (the model is stricter); none is
+  `lean-accept/c-reject` (no false accept). Two families:
+  - **LJPEG + inconsistent BitsPerSample metadata (5).** The mutation makes
+    the metadata bps disagree with the SOF3 precision (huge count
+    `0xFFFF0010`, value `0xCB10`, or `0xFFFFFFFF`). C sizes the output from
+    the lossless-JPEG precision and decodes 32x32; the model sizes from
+    `img.bitsPerSample` and rejects (`unsupported bits per sample` or
+    `decoded block size mismatch`). This is model strictness on malformed
+    metadata, not a codec disagreement.
+  - **IFD traversal cap (1).** `seed_00_u16_mono.tif.490.set-byte.bin`
+    mutates a tag to SubIFDs = [1], so the traversal follows a garbage IFD;
+    the model rejects (`too many IFD entries`) while C still returns the
+    main image.
+- Not fixed: both would require changing model semantics (LJPEG output
+  sizing / document-error policy) and their proof suites; classified here
+  instead. No source change this pass.
