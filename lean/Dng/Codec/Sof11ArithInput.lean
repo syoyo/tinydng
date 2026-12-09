@@ -594,4 +594,28 @@ theorem sof11DecodeBytesFromInput_range_le_mul_pow (w : Nat) (ps : List Nat) (st
     rcases h with ⟨_, rfl⟩
     exact arithInputBits_range_le_mul_pow ps st bs st1 hb
 
+
+/-- End-to-end SOF11 byte path: the output is the scan bytes of the decoded
+bit stream, and every 16-bit sample is recoverable from its little-endian
+byte pair. -/
+theorem sof11DecodeBytesFromInput_pair_toNat (w : Nat) (ps : List Nat) (st : ArithInput)
+    {out : Array UInt8} {st' : ArithInput}
+    (h : sof11DecodeBytesFromInput w ps st = some (out, st')) :
+    ∃ (bs : List Bool) (st1 : ArithInput),
+      arithInputBits ps st = some (bs, st1) ∧ st' = st1 ∧
+      out = sof11ScanBytes w (bitsToDiffs bs) ∧
+      ∀ (i : Nat) (hi : i < bs.length),
+        ((out.toList[2 * i]!).toNat + (out.toList[2 * i + 1]!).toNat * 256) =
+          (sof11Scan w (bitsToDiffs bs))[i]'(by rw [sof11Scan_size, bitsToDiffs_size]; exact hi) := by
+  unfold sof11DecodeBytesFromInput at h
+  cases hb : arithInputBits ps st with
+  | none => simp [hb] at h
+  | some r =>
+    rcases r with ⟨bs, st1⟩
+    simp only [hb] at h
+    rcases h with ⟨rfl, rfl⟩
+    refine ⟨bs, st1, rfl, rfl, rfl, fun i hi => ?_⟩
+    exact sof11ScanBytes_pair_toNat w (bitsToDiffs bs)
+      (by rw [sof11Scan_size, bitsToDiffs_size]; exact hi)
+
 end Dng

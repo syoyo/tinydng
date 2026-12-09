@@ -751,3 +751,14 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 49 (2026-12-09): end-to-end SOF11 byte-pair reconstruction
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_pair_toNat` -
+  a successful public decode yields the bit stream `bs` (with the
+  `arithInputBits` equation), output `out = sof11ScanBytes w (bitsToDiffs
+  bs)`, and for every `i < bs.length` the little-endian byte pair at
+  `2i`/`2i+1` reconstructs the `i`-th scanned sample.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
