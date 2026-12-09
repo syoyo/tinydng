@@ -1216,3 +1216,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 92 (2026-12-09): dngunit pins for the PackBits tag interval
+
+- `tests/Unit.lean`: concrete instances of the new bounds on
+  `packbitsTags #[2,10,11,12,0xFE,7] 10 0 = [0, 4]`: every tag lies in
+  `[2j, input.size)` and `2 * length ≤ input.size + 1`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

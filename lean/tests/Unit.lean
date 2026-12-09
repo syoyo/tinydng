@@ -100,6 +100,13 @@ def main : IO UInt32 := do
     (packbitsTags (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]) 10 0 == [0, 4]))
   failures := failures + (← check "packbits tags skip no-op"
     (packbitsTags (ByteArray.mk #[0x80, 2, 10, 11]) 10 0 == [1]))
+  -- Tag interval and half bound on concrete cursor sequences.
+  let tiv := packbitsTags (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]) 10 0
+  failures := failures + (← check "packbits tag interval"
+    (tiv.length == 2 && (List.range tiv.length).all
+      (fun j => 2 * j ≤ tiv[j]! && tiv[j]! < 6)))
+  failures := failures + (← check "packbits tag half bound"
+    (2 * tiv.length ≤ 6 + 1))
   -- LZW code mirror on clear + literal + EOI (9-bit codes, MSB first).
   let stream := ByteArray.mk #[0x80, 0x10, 0x60, 0x20]
   failures := failures + (← check "lzwCodes"
