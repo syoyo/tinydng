@@ -48,6 +48,22 @@ theorem sof11Scan_size (w : Nat) (diffs : Array Int) :
   rw [foldl_push_size]
   simp [List.length_range]
 
+private theorem foldl_push_mem {α β : Type} (l : List α) (f : Array β → α → β)
+    (P : β → Prop) (hstep : ∀ (a : Array β) (x : α), (∀ v ∈ a, P v) → P (f a x)) :
+    ∀ (init : Array β), (∀ v ∈ init, P v) →
+      ∀ v ∈ l.foldl (fun a x => a.push (f a x)) init, P v := by
+  induction l with
+  | nil => intro init hinit; exact hinit
+  | cons x xs ih =>
+    intro init hinit
+    simp only [List.foldl_cons]
+    apply ih
+    intro v hv
+    rw [Array.mem_push] at hv
+    rcases hv with hv | rfl
+    · exact hinit v hv
+    · exact hstep init x hinit
+
 theorem ljpegWrap_lt_65536 (v : Int) : ljpegWrap v < 65536 := by
   unfold ljpegWrap
   have hnn : 0 ≤ v % 65536 := Int.emod_nonneg _ (by decide)
@@ -84,5 +100,16 @@ theorem sof11Pixel_lt_65536 (w : Nat) (samples : Array Nat) (idx : Nat) (diff : 
     sof11Pixel w samples idx diff < 65536 := by
   unfold sof11Pixel
   exact ljpegWrap_lt_65536 _
+
+
+/-- Every reconstructed SOF11 sample stays in the 16-bit range. -/
+theorem sof11Scan_lt_65536 (w : Nat) (diffs : Array Int) :
+    ∀ v ∈ sof11Scan w diffs, v < 65536 := by
+  unfold sof11Scan
+  apply foldl_push_mem _ _ (fun v => v < 65536)
+  · intro a x hmem
+    exact sof11Pixel_lt_65536 w a x _
+  · intro v hv
+    simp at hv
 
 end Dng

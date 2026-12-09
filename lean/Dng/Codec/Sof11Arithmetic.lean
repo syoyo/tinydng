@@ -105,6 +105,29 @@ theorem arithBits_length (ps : List Nat) :
         rcases h with ⟨rfl, rfl⟩
         simp [ih st1 bs1 st2 hr]
 
+/-- Decoding a probability list never increases the range. -/
+theorem arithBits_range_le (ps : List Nat) :
+    ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),
+      arithBits ps st = some (bs, st') → st'.range ≤ st.range := by
+  induction ps with
+  | nil =>
+    intro st bs st' h
+    simp [arithBits] at h
+    rcases h with ⟨rfl, rfl⟩
+    exact Nat.le_refl _
+  | cons p ps ih =>
+    intro st bs st' h
+    simp only [arithBits] at h
+    split at h
+    · simp at h
+    · rename_i b st1 hb
+      split at h
+      · simp at h
+      · rename_i bs1 st2 hr
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        rcases h with ⟨rfl, rfl⟩
+        exact Nat.le_trans (ih st1 bs1 st2 hr) (arithBit_range_le p st b st1 hb)
+
 /-- Decoding a probability list preserves the code-inside-range invariant. -/
 theorem arithBits_code_lt_range (ps : List Nat) :
     ∀ (st : ArithState) (bs : List Bool) (st' : ArithState),

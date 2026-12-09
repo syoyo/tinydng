@@ -394,3 +394,16 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 17 (2026-12-09): SOF11 scan range invariant and arithmetic fold bound
+
+- `Codec/Sof11.lean`: generic `foldl_push_mem` (a property preserved by every
+  pushed element holds for the whole fold) and `sof11Scan_lt_65536` - every
+  reconstructed SOF11 sample is below 65536, since each pushed pixel is
+  `ljpegWrap`-bounded.
+- `Codec/Sof11Arithmetic.lean`: `arithBits_range_le` - decoding a
+  probability list never increases the range (fold of
+  `arithBit_range_le`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
