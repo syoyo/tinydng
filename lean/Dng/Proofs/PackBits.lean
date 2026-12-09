@@ -248,5 +248,27 @@ theorem packbitsDecodeGo_mem (input : ByteArray) (outCap : Nat) :
       exact fun v hv => Or.inl hv
 
 
+/-- A literal packet's bytes are the corresponding slice of the input data. -/
+theorem literal_chunk_eq (input : ByteArray) (ip cnt : Nat)
+    (h : ip + 1 + cnt ≤ input.data.toList.length) :
+    (List.range cnt).map (fun k => input.get! (ip + 1 + k)) =
+      (input.data.toList.drop (ip + 1)).take cnt := by
+  have hlen : ((List.range cnt).map (fun k => input.get! (ip + 1 + k))).length =
+      ((input.data.toList.drop (ip + 1)).take cnt).length := by
+    rw [List.length_map, List.length_range, List.length_take, List.length_drop]
+    omega
+  refine List.ext_getElem hlen (fun k h1 h2 => ?_)
+  have hk : k < cnt := by
+    rw [List.length_map, List.length_range] at h1
+    exact h1
+  rw [List.getElem_map, List.getElem_range, List.getElem_take, List.getElem_drop]
+  have h3 : ip + 1 + k < input.data.toList.length := by omega
+  have h4 : input.get! (ip + 1 + k) = input.data.toList[ip + 1 + k]! := by
+    show input.data[ip + 1 + k]! = input.data.toList[ip + 1 + k]!
+    rw [Array.getElem!_toList]
+  rw [h4]
+  simp [Array.getElem!_eq_getD, Array.getD_eq_getD_getElem?, Array.getElem?_eq_getElem h3]
+
+
 end Dng
 
