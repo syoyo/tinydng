@@ -1208,7 +1208,7 @@ theorem decodeImage_get (doc : Document) (img : ImageInfo) (final : Array UInt8)
     (hbps : ¬ ((img.bitsPerSample.toNat == 0 ||
       (img.bitsPerSample.toNat > 16 && img.bitsPerSample.toNat != 32)) = true))
     (hbig : ¬ (img.width.toNat * img.height.toNat > (1 <<< 30)))
-    (hwp : 0 < img.width.toNat) (hsp : 0 < img.samplesPerPixel.toNat)
+    (hwp : 0 < img.width.toNat)
     (hblk : ∀ s : Segment, decodeBlock doc img s s.w.toNat s.h.toNat (effSppF img) = .ok (blk s))
     (hplane : ∀ s : Segment, s.plane.toNat < img.samplesPerPixel.toNat)
     (hnodup : img.segments.toList.Nodup)
