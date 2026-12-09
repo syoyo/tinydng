@@ -1903,4 +1903,73 @@ theorem buildTileSegments_mem_bounded {doc : Document} {ifdIndex : UInt32} {st :
   · exact absurd hmem (by simp)
 
 
+theorem tileSegment_index (st : ParsedIFD) (img : ImageInfo)
+    (w h tw tl across perPlane i : Nat) (hi : i < 2 ^ 32) :
+    (tileSegment st img w h tw tl across perPlane i).index.toNat = i := by
+  unfold tileSegment
+  dsimp only
+  rw [UInt32.toNat_ofNat', Nat.mod_eq_of_lt hi]
+
+/-- Two destination witnesses on tile segments, one byte each, force the same
+tile segment (given the layout cast bounds and the plane relation). -/
+theorem tile_witness_eq (st : ParsedIFD) (img : ImageInfo) (w h tw tl across perPlane i j : Nat)
+    (htw : 0 < tw) (htl : 0 < tl) (hacross : 0 < across) (hper : 0 < perPlane)
+    (hw32 : w < 2 ^ 32) (hh32 : h < 2 ^ 32) (htw32 : tw < 2 ^ 32) (htl32 : tl < 2 ^ 32)
+    (hpi : i / perPlane < 2 ^ 16) (hpj : j / perPlane < 2 ^ 16)
+    (hxi : (i % perPlane % across) * tw < 2 ^ 32)
+    (hxj : (j % perPlane % across) * tw < 2 ^ 32)
+    (hyi : (i % perPlane / across) * tl < 2 ^ 32)
+    (hyj : (j % perPlane / across) * tl < 2 ^ 32)
+    (hpl : (img.planarConfiguration == 2 && img.samplesPerPixel.toNat > 1) = true ∨
+      (i < perPlane ∧ j < perPlane))
+    (hwp : 0 < img.width.toNat)
+    (hps1 : (tileSegment st img w h tw tl across perPlane i).plane.toNat <
+      img.samplesPerPixel.toNat)
+    (hps2 : (tileSegment st img w h tw tl across perPlane j).plane.toNat <
+      img.samplesPerPixel.toNat)
+    (k : Nat)
+    (o1 : SegOwns (tileSegment st img w h tw tl across perPlane i)
+      (planeSelF img (tileSegment st img w h tw tl across perPlane i)) img.width.toNat
+      img.height.toNat img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k)
+    (o2 : SegOwns (tileSegment st img w h tw tl across perPlane j)
+      (planeSelF img (tileSegment st img w h tw tl across perPlane j)) img.width.toNat
+      img.height.toNat img.samplesPerPixel.toNat (effSppF img) (outBytesFor img.bitsPerSample.toNat) k) :
+    tileSegment st img w h tw tl across perPlane i =
+      tileSegment st img w h tw tl across perPlane j := by
+  have hdst : dstSample (tileSegment st img w h tw tl across perPlane i)
+        (planeSelF img (tileSegment st img w h tw tl across perPlane i)) img.width.toNat
+        img.samplesPerPixel.toNat o1.dy o1.dx o1.c =
+      dstSample (tileSegment st img w h tw tl across perPlane j)
+        (planeSelF img (tileSegment st img w h tw tl across perPlane j)) img.width.toNat
+        img.samplesPerPixel.toNat o2.dy o2.dx o2.c := by
+    have hob : 0 < outBytesFor img.bitsPerSample.toNat := by
+      unfold outBytesFor
+      by_cases h1 : img.bitsPerSample.toNat ≤ 8
+      · rw [if_pos h1]; omega
+      · rw [if_neg h1]
+        by_cases h2 : img.bitsPerSample.toNat ≤ 16
+        · rw [if_pos h2]; omega
+        · rw [if_neg h2]; omega
+    have h1 := o1.hidx.symm
+    have h2 := o2.hidx.symm
+    have hq := congrArg (fun n => n / outBytesFor img.bitsPerSample.toNat) (h1.trans h2.symm)
+    rwa [mul_add_div' _ _ _ hob, Nat.div_eq_of_lt o1.hb,
+      mul_add_div' _ _ _ hob, Nat.div_eq_of_lt o2.hb, Nat.add_zero, Nat.add_zero] at hq
+  obtain ⟨hsel, hx, hy⟩ := dstSample_same_cell (w := img.width.toNat)
+    (spp := img.samplesPerPixel.toNat) hwp
+    (planeSelF_lt img (tileSegment st img w h tw tl across perPlane i) hps1 o1.c o1.hc)
+    (planeSelF_lt img (tileSegment st img w h tw tl across perPlane j) hps2 o2.c o2.hc)
+    o1.hx o2.hx hdst
+  have hplane : (tileSegment st img w h tw tl across perPlane i).plane.toNat =
+      (tileSegment st img w h tw tl across perPlane j).plane.toNat := by
+    rcases hpl with hpl | ⟨hi, hj⟩
+    · rw [planeSelF_planar hpl, planeSelF_planar hpl] at hsel
+      exact hsel
+    · rw [tileSegment_plane st img w h tw tl across perPlane i hper hpi,
+        tileSegment_plane st img w h tw tl across perPlane j hper hpj,
+        Nat.div_eq_of_lt hi, Nat.div_eq_of_lt hj]
+  rw [tileSegment_overlap htw htl hacross hper hw32 hh32 htw32 htl32 hpi hpj hxi hxj hyi hyj
+    o1.hdx o1.hdy o2.hdx o2.hdy hx hy hplane]
+
+
 end Dng
