@@ -505,4 +505,40 @@ theorem sof11ScanBytes_inj (w : Nat) {d1 d2 : Array Int}
       _ = ((sof11Scan w d2).toList[i] &&& 255) + (((sof11Scan w d2).toList[i] >>> 8) &&& 255) * 256 := by rw [hlow', hhigh']
       _ = (sof11Scan w d2).toList[i] := ht
 
+
+/-- Array-level indexed byte-pair form: for an in-bounds sample index, the
+bytes at `2i`/`2i+1` are the low/high bytes of that sample. -/
+theorem sof11ScanBytes_getElem (w : Nat) (diffs : Array Int) {i : Nat}
+    (hi : i < (sof11Scan w diffs).size) :
+    (sof11ScanBytes w diffs)[2 * i]'(by
+        rw [sof11ScanBytes_size]; have := sof11Scan_size w diffs; omega) =
+      UInt8.ofNat (((sof11Scan w diffs)[i]'hi) &&& 255) ∧
+    (sof11ScanBytes w diffs)[2 * i + 1]'(by
+        rw [sof11ScanBytes_size]; have := sof11Scan_size w diffs; omega) =
+      UInt8.ofNat ((((sof11Scan w diffs)[i]'hi) >>> 8) &&& 255) := by
+  have h2i : 2 * i < (sof11ScanBytes w diffs).size := by
+    rw [sof11ScanBytes_size]
+    have := sof11Scan_size w diffs
+    omega
+  have h2i1 : 2 * i + 1 < (sof11ScanBytes w diffs).size := by
+    rw [sof11ScanBytes_size]
+    have := sof11Scan_size w diffs
+    omega
+  have hp := sof11ScanBytes_getElem? w diffs i
+  have hs : (sof11Scan w diffs).toList[i]? = some ((sof11Scan w diffs)[i]'hi) := by
+    rw [List.getElem?_eq_getElem (by simpa using hi), Array.getElem_toList]
+  rw [hs] at hp
+  obtain ⟨h1, h2⟩ := hp
+  constructor
+  · have hq : (sof11ScanBytes w diffs).toList[2 * i]? =
+        some ((sof11ScanBytes w diffs)[2 * i]'h2i) := by
+      rw [List.getElem?_eq_getElem (by simpa using h2i), Array.getElem_toList]
+    rw [h1] at hq
+    exact (Option.some.inj hq).symm
+  · have hq : (sof11ScanBytes w diffs).toList[2 * i + 1]? =
+        some ((sof11ScanBytes w diffs)[2 * i + 1]'h2i1) := by
+      rw [List.getElem?_eq_getElem (by simpa using h2i1), Array.getElem_toList]
+    rw [h2] at hq
+    exact (Option.some.inj hq).symm
+
 end Dng

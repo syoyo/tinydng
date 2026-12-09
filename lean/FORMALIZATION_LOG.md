@@ -995,3 +995,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 71 (2026-12-09): Array-level SOF11 byte-pair getElem form
+
+- `Codec/Sof11.lean`: `sof11ScanBytes_getElem` - for an in-bounds sample
+  index, the Array elements at `2i`/`2i+1` are the low/high bytes of sample
+  `i` (the `getElem` companion of `sof11ScanBytes_getElem?`, via
+  `List.getElem?_eq_getElem` and `Array.getElem_toList`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
