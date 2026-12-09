@@ -888,5 +888,56 @@ theorem packbitsDecode_chunks_tags_getElem {input : ByteArray} {outCap : Nat} {o
     rw [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi'] at hsome
     simpa using hsome
 
+
+/-- One-step unfolding of `packbitsTags`, as a plain if tree. -/
+theorem packbitsTags_succ (input : ByteArray) (f ip : Nat) :
+    packbitsTags input (f + 1) ip =
+      (if ip < input.size then
+        let b := input.get! ip
+        let n : Int := (b.toNat : Int) - (if b.toNat ≥ 128 then 256 else 0)
+        if n ≥ 0 then ip :: packbitsTags input f (ip + 1 + (n.toNat + 1))
+        else if b.toNat == 128 then packbitsTags input f (ip + 1)
+        else ip :: packbitsTags input f (ip + 2)
+      else []) := rfl
+
+theorem packbitsTags_prefix_succ (input : ByteArray) :
+    ∀ (f ip : Nat), packbitsTags input f ip <+: packbitsTags input (f + 1) ip := by
+  intro f
+  induction f with
+  | zero => intro ip; exact List.nil_prefix
+  | succ f ih =>
+    intro ip
+    rw [packbitsTags_succ input f ip, packbitsTags_succ input (f + 1) ip]
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceIte]
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte]
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte]
+          exact List.cons_prefix_cons.mpr
+            ⟨rfl, ih (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1))⟩
+        · simp only [hn, ↓reduceIte]
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte]
+            exact ih (ip + 1)
+          · simp only [hnoop, ↓reduceIte]
+            exact List.cons_prefix_cons.mpr ⟨rfl, ih (ip + 2)⟩
+      · simp only [h128, ↓reduceIte]
+        have hn : ((input.get! ip).toNat : Int) - 0 ≥ 0 := by omega
+        simp only [hn, ↓reduceIte]
+        exact List.cons_prefix_cons.mpr
+          ⟨rfl, ih (ip + 1 + ((((input.get! ip).toNat : Int) - 0).toNat + 1))⟩
+    · simp only [hip, ↓reduceIte]
+      exact List.nil_prefix
+
+theorem packbitsTags_prefix_add (input : ByteArray) :
+    ∀ (k f ip : Nat), packbitsTags input f ip <+: packbitsTags input (f + k) ip := by
+  intro k
+  induction k with
+  | zero => intro f ip; simp
+  | succ k ih =>
+    intro f ip
+    exact (ih f ip).trans (packbitsTags_prefix_succ input (f + k) ip)
+
 end Dng
 

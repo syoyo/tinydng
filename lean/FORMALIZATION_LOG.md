@@ -838,3 +838,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 57 (2026-12-09): PackBits cursor sequence is monotone in fuel
+
+- `Proofs/PackBits.lean`: `packbitsTags_succ` (one-step unfolding as a plain
+  if tree), `packbitsTags_prefix_succ` (more fuel only extends the sequence)
+  and `packbitsTags_prefix_add` (the generalized `f + k` form).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
