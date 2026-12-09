@@ -394,6 +394,7 @@ plane and Huffman table; samples are written into an interleaved
 def ljpegMultiParams (d : ByteArray) (w h comps : Nat) :
     Option (JpegInfo × Array HCode × ByteArray) := do
   if w == 0 || h == 0 || comps == 0 then none
+  if d.size < 2 || d[0]!.toNat != 0xFF || d[1]!.toNat != 0xD8 then none
   let some info := parseJpeg d 2 1000 {}
     | none
   if info.precision == 0 || info.precision > 16 then none
@@ -420,6 +421,7 @@ def ljpegDecodeMulti (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) :=
 /-- Single-component lossless-JPEG decode (the DNG Common layout). -/
 def ljpegDecodeSingle (d : ByteArray) (w h comps : Nat) : Option (Array UInt8) := do
   if w == 0 || h == 0 || comps == 0 then none
+  if d.size < 2 || d[0]!.toNat != 0xFF || d[1]!.toNat != 0xD8 then none
   let some info := parseJpeg d 2 1000 {}
     | none
   if info.precision == 0 || info.precision > 16 then none

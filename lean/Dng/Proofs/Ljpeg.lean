@@ -335,30 +335,27 @@ theorem ljpegDecodeSingle_size (d : ByteArray) (w h comps : Nat)
   unfold ljpegDecodeSingle at hd
   split at hd <;> try simp at hd
   split at hd <;> try simp at hd
-  rename_i i1 info i2 i3 tbl i4
-  cases hent : entropyStream d info.entropyStart with
-  | none => simp [hent] at hd
-  | some ent =>
-    rw [hent] at hd
-    have hbind : (forIn (List.range (w * h * comps))
-          (Array.replicate (w * h * comps) 0,
-            Array.replicate (w * h * comps * 2) 0, 0)
-          (ljpegStep w info tbl ent)).bind
-        (fun res => if ent.size * 8 < res.snd.snd ∨ 7 < ent.size * 8 - res.snd.snd
-          then none else some res.snd.fst) =
-        some out := hd.2.2.2.2.2.2
-    rw [Option.bind_eq_some_iff] at hbind
-    obtain ⟨res, hf, hcheck⟩ := hbind
-    have hout : res.snd.fst = out := by
-      by_cases hc : ent.size * 8 < res.snd.snd ∨ 7 < ent.size * 8 - res.snd.snd
-      · simp [hc] at hcheck
-      · simp only [hc, if_false, Option.some_inj] at hcheck
-        exact hcheck
-    have hsize := ljpegLoop_size w info tbl ent (w * h * comps)
-      (Array.replicate (w * h * comps) 0,
-        Array.replicate (w * h * comps * 2) 0, 0) res hf
-    rw [← hout]
-    simpa using hsize
+  split at hd <;> try simp at hd
+  rename_i a info c e tbl j k m q
+  have hbind : (forIn (List.range (w * h * comps))
+        (Array.replicate (w * h * comps) 0,
+          Array.replicate (w * h * comps * 2) 0, 0)
+        (ljpegStep w info tbl m)).bind
+      (fun res => if m.size * 8 < res.snd.snd ∨ 7 < m.size * 8 - res.snd.snd
+        then none else some res.snd.fst) =
+      some out := hd.2.2.2.2.2.2.2
+  rw [Option.bind_eq_some_iff] at hbind
+  obtain ⟨res, hf, hcheck⟩ := hbind
+  have hout : res.snd.fst = out := by
+    by_cases hc : m.size * 8 < res.snd.snd ∨ 7 < m.size * 8 - res.snd.snd
+    · simp [hc] at hcheck
+    · simp only [hc, if_false, Option.some_inj] at hcheck
+      exact hcheck
+  have hsize := ljpegLoop_size w info tbl m (w * h * comps)
+    (Array.replicate (w * h * comps) 0,
+      Array.replicate (w * h * comps * 2) 0, 0) res hf
+  rw [← hout]
+  simpa using hsize
 
 /-! ## Loop trace (P3.12) -/
 
@@ -444,6 +441,11 @@ theorem ljpegDecodeBytes_rejects_sof2 :
 
 theorem ljpegDecodeBytes_rejects_sof11 :
     ljpegDecodeBytes (ByteArray.mk #[0xFF, 0xD8, 0xFF, 0xCB, 0x00, 0x02]) 1 1 1 = none := by
+  decide
+
+/-- A stream without the SOI marker is rejected, as in the C decoder. -/
+theorem ljpegDecodeBytes_rejects_no_soi :
+    ljpegDecodeBytes (ByteArray.mk #[0x08, 0xD8, 0xFF, 0xC3, 0x00, 0x02]) 1 1 1 = none := by
   decide
 
 

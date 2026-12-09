@@ -613,3 +613,23 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 38 (2026-12-09): LJPEG SOI validation closes the seed-7 fuzz divergence
+
+- Investigation: the seed-7 `dngfuzz` divergence mutated byte 8 of
+  `seed_08_ljpeg16.dng` (`0xFF` -> `0x08`), i.e. the first byte of the image
+  payload, destroying the JPEG SOI marker (`FF D8` -> `08 D8`). The C
+  `tdng_lj92_open` validates SOI and rejected; the Lean entry points called
+  `parseJpeg d 2 ...`, skipping the first two bytes unchecked.
+- Fix: `Codec/Ljpeg.lean` `ljpegMultiParams`/`ljpegDecodeSingle` now require
+  `2 ≤ d.size`, `d[0] = 0xFF`, `d[1] = 0xD8` before parsing.
+- `Proofs/Ljpeg.lean`: the size proof peels the extra guard
+  (`split at hd <;> try simp at hd`) and uses the already-bound
+  `entropyStream` result instead of re-casing it; new regression theorem
+  `ljpegDecodeBytes_rejects_no_soi` for the mutated prefix
+  `#[0x08, 0xD8, 0xFF, 0xC3, ...]`.
+- Validation: `dngfuzz` seed 7 per-file 50 now 0 divergences (was 1), and
+  seeds 1/11/42/123 are still 0 (240/183/169/218 agree-reject respectively).
+  `lake build` green (97 jobs), `check_no_sorry.sh` ok, `dngunit` all checks
+  passed, `dngdiff` 1/1 colorchart and 11/11 generated corpus images
+  matched.
