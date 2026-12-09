@@ -358,14 +358,15 @@ theorem sof11DecodeBytesFromInput_size (w : Nat) (ps : List Nat) (st : ArithInpu
       arithInputBits_length ps st bs st1 hb]
 
 /-- End-to-end byte-input SOF11 path: the output is two bytes per
-probability, and the returned cursor stays inside the input, never moves
-backwards, and advances by at most one byte per probability. -/
+probability; the returned cursor stays inside the input, never moves
+backwards, and advances by at most one byte per probability; and a code
+inside a positive range stays inside a positive range. -/
 theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInput)
     {out : Array UInt8} {st' : ArithInput}
     (h : sof11DecodeBytesFromInput w ps st = some (out, st'))
-    (hpos : st.pos ≤ st.data.size) :
+    (hpos : st.pos ≤ st.data.size) (hcode : st.code < st.range) (hrange : 0 < st.range) :
     out.size = 2 * ps.length ∧ st'.pos ≤ st'.data.size ∧ st.pos ≤ st'.pos ∧
-      st'.pos ≤ st.pos + ps.length := by
+      st'.pos ≤ st.pos + ps.length ∧ st'.code < st'.range ∧ 0 < st'.range := by
   have hsize : out.size = 2 * ps.length := sof11DecodeBytesFromInput_size w ps st h
   unfold sof11DecodeBytesFromInput at h
   cases hb : arithInputBits ps st with
@@ -376,6 +377,8 @@ theorem sof11DecodeBytesFromInput_spec (w : Nat) (ps : List Nat) (st : ArithInpu
     rcases h with ⟨rfl, rfl⟩
     exact ⟨hsize, arithInputBits_pos_le ps st bs st1 hb hpos,
       arithInputBits_pos_mono ps st bs st1 hb,
-      arithInputBits_pos_le_length ps st bs st1 hb⟩
+      arithInputBits_pos_le_length ps st bs st1 hb,
+      arithInputBits_code_lt_range ps st bs st1 hb hcode,
+      arithInputBits_range_pos ps st bs st1 hb hrange hcode⟩
 
 end Dng

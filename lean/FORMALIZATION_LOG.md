@@ -468,3 +468,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 24 (2026-12-09): end-to-end range invariants
+
+- `Codec/Sof11ArithInput.lean`: `sof11DecodeBytesFromInput_spec` now also
+  concludes `st'.code < st'.range` and `0 < st'.range` from
+  `st.code < st.range` and `0 < st.range`, via
+  `arithInputBits_code_lt_range` and `arithInputBits_range_pos`.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
