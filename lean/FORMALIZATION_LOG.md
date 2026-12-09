@@ -1336,3 +1336,12 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 104 (2026-12-09): getElem form of the stable tag equality
+
+- `Proofs/Lzw.lean`: `lzwDecode_chunk_tags_getElem_stable` - each chunk tag at
+  an explicit index equals the corresponding stable `lzwCodes` entry (proved
+  through the `getElem?` form to avoid dependent-index rewriting).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.

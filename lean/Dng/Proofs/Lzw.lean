@@ -1799,4 +1799,29 @@ theorem lzwDecode_chunks_length_stable {input : ByteArray} {outCap : Nat} {out :
   obtain ⟨chunks, hc1, hc2, hlen, _⟩ := lzwDecode_chunk_tags_interval_stable h
   exact ⟨chunks, hc1, hc2, Nat.le_trans hlen (lzwCodes_stable_length_le input)⟩
 
+
+/-- getElem form of the stable tag equality. -/
+theorem lzwDecode_chunk_tags_getElem_stable {input : ByteArray} {outCap : Nat}
+    {out : Array UInt8} (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8 × Nat),
+      out.toList = (chunks.map Prod.fst).flatten ∧
+      (∀ p ∈ chunks, ChunkOkCode p.2 p.1) ∧
+      ∀ (i : Nat) (hi : i < (chunks.map Prod.snd).length)
+        (hi' : i < (lzwCodes input (input.size * 8 + 1) 0 258 9 4096).length),
+        (chunks.map Prod.snd)[i]'hi =
+          (lzwCodes input (input.size * 8 + 1) 0 258 9 4096)[i]'hi' := by
+  obtain ⟨chunks, hc1, hc2, htake⟩ := lzwDecode_chunk_tags_eq_take_stable h
+  refine ⟨chunks, hc1, hc2, fun i hi hi' => ?_⟩
+  have hpre : (chunks.map Prod.snd) <+:
+      lzwCodes input (input.size * 8 + 1) 0 258 9 4096 := by
+    rw [htake]
+    exact ⟨_, List.take_append_drop _ _⟩
+  rcases hpre with ⟨t, ht⟩
+  have hq : (chunks.map Prod.snd)[i]? =
+      (lzwCodes input (input.size * 8 + 1) 0 258 9 4096)[i]? := by
+    rw [← ht]
+    exact (List.getElem?_append_left hi).symm
+  rw [List.getElem?_eq_getElem hi, List.getElem?_eq_getElem hi'] at hq
+  exact Option.some.inj hq
+
 end Dng
