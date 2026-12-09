@@ -403,5 +403,13 @@ theorem packbitsDecodeGo_spec (input : ByteArray) (outCap : Nat) :
       exact ⟨[], by simp, List.nil_prefix⟩
 
 
+/-- The public PackBits decoder's output is a prefix of the reference expansion. -/
+theorem packbitsDecode_spec {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : packbitsDecode input outCap = some out) :
+    ∃ l, out.toList = l ∧ l <+: packbitsRef input (input.size + 1) 0 := by
+  rw [packbitsDecode] at h
+  obtain ⟨l, hl, hpre⟩ := packbitsDecodeGo_spec input outCap _ 0 #[] out h
+  exact ⟨l, by simpa using hl, hpre⟩
+
 end Dng
 

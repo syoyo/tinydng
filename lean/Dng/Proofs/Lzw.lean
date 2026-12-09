@@ -626,4 +626,12 @@ theorem lzwDecode_go_chunks (input : ByteArray) (outCap : Nat) :
                           · exact hc2 c hc⟩
 
 
+/-- The public LZW decoder's output is a concatenation of expansion chunks. -/
+theorem lzwDecode_chunks {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) :
+    ∃ chunks : List (List UInt8), out.toList = chunks.flatten ∧ ∀ c ∈ chunks, ChunkOk c := by
+  rw [lzwDecode] at h
+  obtain ⟨chunks, hc1, hc2⟩ := lzwDecode_go_chunks input outCap _ 0 258 9 4096 #[] _ _ out h
+  exact ⟨chunks, by simpa using hc1, hc2⟩
+
 end Dng
