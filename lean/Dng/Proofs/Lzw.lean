@@ -1359,4 +1359,49 @@ theorem lzwDecode_chunks_nonempty {input : ByteArray} {outCap : Nat} {out : Arra
     rw [heq] at hnil
     simp at hnil
 
+
+/-- Every output byte of the LZW decoder belongs to a recorded expansion
+(or is the KwKwK first character appended to one). -/
+theorem lzwDecode_mem_chunk {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) (v : UInt8) (hv : v ∈ out.toList) :
+    ∃ (pfx : Array Nat) (sfx : Array UInt8) (code : Nat) (s : Array UInt8),
+      lzwExpand pfx sfx code = some s ∧
+        (v ∈ s.toList ∨ lzwFirstChar pfx code = some v) := by
+  obtain ⟨chunks, hflat, hok⟩ := lzwDecode_chunks_code h
+  rw [hflat] at hv
+  rw [List.mem_flatten] at hv
+  obtain ⟨c, hc, hvc⟩ := hv
+  rw [List.mem_map] at hc
+  obtain ⟨p, hp, rfl⟩ := hc
+  rcases hok p hp with ⟨pfx, sfx, hexp⟩ | ⟨pfx, sfx, s, fc, hexp, hfc, heq⟩
+  · exact ⟨pfx, sfx, _, _, hexp, Or.inl (by simpa using hvc)⟩
+  · rw [heq] at hvc
+    rcases List.mem_append.mp hvc with hvs | hvf
+    · exact ⟨pfx, sfx, _, s, hexp, Or.inl hvs⟩
+    · rw [List.mem_singleton] at hvf
+      subst hvf
+      exact ⟨pfx, sfx, _, s, hexp, Or.inr hfc⟩
+
+/-- Every output byte of the LZW decoder belongs to a recorded expansion of
+a valid 12-bit code (or is the KwKwK first character appended to one). -/
+theorem lzwDecode_mem_chunk_code {input : ByteArray} {outCap : Nat} {out : Array UInt8}
+    (h : lzwDecode input outCap = some out) (v : UInt8) (hv : v ∈ out.toList) :
+    ∃ (pfx : Array Nat) (sfx : Array UInt8) (code : Nat) (s : Array UInt8),
+      code < 4096 ∧ lzwExpand pfx sfx code = some s ∧
+        (v ∈ s.toList ∨ lzwFirstChar pfx code = some v) := by
+  obtain ⟨chunks, hflat, hok, htags⟩ := lzwDecode_chunk_tags_lt_4096 h
+  rw [hflat] at hv
+  rw [List.mem_flatten] at hv
+  obtain ⟨c, hc, hvc⟩ := hv
+  rw [List.mem_map] at hc
+  obtain ⟨p, hp, rfl⟩ := hc
+  rcases hok p hp with ⟨pfx, sfx, hexp⟩ | ⟨pfx, sfx, s, fc, hexp, hfc, heq⟩
+  · exact ⟨pfx, sfx, p.2, _, htags p hp, hexp, Or.inl (by simpa using hvc)⟩
+  · rw [heq] at hvc
+    rcases List.mem_append.mp hvc with hvs | hvf
+    · exact ⟨pfx, sfx, p.2, s, htags p hp, hexp, Or.inl hvs⟩
+    · rw [List.mem_singleton] at hvf
+      subst hvf
+      exact ⟨pfx, sfx, p.2, s, htags p hp, hexp, Or.inr hfc⟩
+
 end Dng

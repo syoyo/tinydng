@@ -912,3 +912,15 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 64 (2026-12-09): LZW byte provenance under valid code tags
+
+- `Proofs/Lzw.lean`: restored `lzwDecode_mem_chunk` (dropped by an earlier
+  block replacement despite being recorded as restored) and added
+  `lzwDecode_mem_chunk_code` - every output byte belongs to an expansion of
+  a tag that is a valid 12-bit code, or is that code's KwKwK first
+  character, by threading `lzwDecode_chunk_tags_lt_4096` through the
+  provenance argument.
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
