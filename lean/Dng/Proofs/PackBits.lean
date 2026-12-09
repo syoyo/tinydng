@@ -1179,5 +1179,64 @@ theorem packbitsDecode_chunks_sum {input : ByteArray} {outCap : Nat} {out : Arra
   have hlen := congrArg List.length hc1
   simpa [List.length_flatten, List.length_map, Array.length_toList, Function.comp_def] using hlen
 
+
+private theorem append_prefix_append {α : Type} {a m1 m2 : List α}
+    (h : m1 <+: m2) : a ++ m1 <+: a ++ m2 := by
+  rcases h with ⟨t, ht⟩
+  exact ⟨t, by rw [List.append_assoc, ht]⟩
+
+theorem packbitsRef_prefix_succ (input : ByteArray) :
+    ∀ (f ip : Nat), packbitsRef input f ip <+: packbitsRef input (f + 1) ip := by
+  intro f
+  induction f with
+  | zero => intro ip; exact List.nil_prefix
+  | succ f ih =>
+    intro ip
+    rw [packbitsRef]
+    rw [packbitsRef]
+    by_cases hip : ip < input.size
+    · simp only [hip, ↓reduceIte]
+      by_cases h128 : (input.get! ip).toNat ≥ 128
+      · simp only [h128, ↓reduceIte]
+        by_cases hn : ((input.get! ip).toNat : Int) - 256 ≥ 0
+        · simp only [hn, ↓reduceIte]
+          by_cases hguard : ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1) >
+              input.size
+          · simp only [hguard, ↓reduceIte]
+            exact List.nil_prefix
+          · simp only [hguard, ↓reduceIte]
+            exact append_prefix_append (ih (ip + 1 + ((((input.get! ip).toNat : Int) - 256).toNat + 1)))
+        · simp only [hn, ↓reduceIte]
+          by_cases hnoop : ((input.get! ip).toNat == 128) = true
+          · simp only [hnoop, ↓reduceIte]
+            exact ih (ip + 1)
+          · simp only [hnoop, ↓reduceIte]
+            by_cases hguard : ip + 1 ≥ input.size
+            · simp only [hguard, ↓reduceIte]
+              exact List.nil_prefix
+            · simp only [hguard, ↓reduceIte]
+              exact append_prefix_append (ih (ip + 2))
+      · simp only [h128, ↓reduceIte]
+        by_cases hn : ((input.get! ip).toNat : Int) - 0 ≥ 0
+        · simp only [hn, ↓reduceIte]
+          by_cases hguard : ip + 1 + ((((input.get! ip).toNat : Int) - 0).toNat + 1) >
+              input.size
+          · simp only [hguard, ↓reduceIte]
+            exact List.nil_prefix
+          · simp only [hguard, ↓reduceIte]
+            exact append_prefix_append (ih (ip + 1 + ((((input.get! ip).toNat : Int) - 0).toNat + 1)))
+        · exact absurd (Int.natCast_nonneg _) hn
+    · simp only [hip, ↓reduceIte]
+      exact List.nil_prefix
+
+theorem packbitsRef_prefix_add (input : ByteArray) :
+    ∀ (k f ip : Nat), packbitsRef input f ip <+: packbitsRef input (f + k) ip := by
+  intro k
+  induction k with
+  | zero => intro f ip; simp
+  | succ k ih =>
+    intro f ip
+    exact (ih f ip).trans (packbitsRef_prefix_succ input (f + k) ip)
+
 end Dng
 

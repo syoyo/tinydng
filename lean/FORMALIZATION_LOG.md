@@ -1181,3 +1181,14 @@ Validation sweep after pass 14 (same day):
   `check_no_sorry.sh` ok, `dngunit` all checks passed, `dngdiff` 1/1
   colorchart and 11/11 generated, `dngfuzz --seed 11 --per-file 50`
   0 divergences.
+
+### Pass 89 (2026-12-09): PackBits reference expansion is monotone in fuel
+
+- `Proofs/PackBits.lean`: `packbitsRef_prefix_succ` and
+  `packbitsRef_prefix_add` - more fuel only extends the reference expansion.
+  This is the fuel-monotonicity ingredient needed to connect the executable
+  reference to the declarative `packbitsSpec` (that connection is still in
+  progress and not committed).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
