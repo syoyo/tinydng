@@ -1,6 +1,7 @@
 import Dng
 import Dng.Codec.Unpack
 import Dng.Proofs.PackBits
+import Dng.Proofs.Lzw
 
 /-!
 # Small executable regression suite
@@ -94,6 +95,17 @@ def main : IO UInt32 := do
     (pb == some (#[10, 11, 12, 7, 7, 7] : Array UInt8)))
   failures := failures + (← check "packbits packet"
     (packbitsPacket (ByteArray.mk #[2, 10, 11, 12]) 0 == ([10, 11, 12] : List UInt8)))
+  -- PackBits tag cursor: literal then repeat, and a no-op is skipped.
+  failures := failures + (← check "packbits tags"
+    (packbitsTags (ByteArray.mk #[2, 10, 11, 12, 0xFE, 7]) 10 0 == [0, 4]))
+  failures := failures + (← check "packbits tags skip no-op"
+    (packbitsTags (ByteArray.mk #[0x80, 2, 10, 11]) 10 0 == [1]))
+  -- LZW code mirror on clear + literal + EOI (9-bit codes, MSB first).
+  let stream := ByteArray.mk #[0x80, 0x10, 0x60, 0x20]
+  failures := failures + (← check "lzwCodes"
+    (lzwCodes stream 10 0 258 9 4096 == [65]))
+  failures := failures + (← check "lzwCodes bit bound"
+    ((lzwCodes stream 10 0 258 9 4096).length ≤ stream.size * 8 / 9))
   -- LZW: a root code expands to its single byte.
   failures := failures + (← check "lzwExpand root"
     (lzwExpand (Array.replicate 4096 0) (Array.replicate 4096 0) 5 ==

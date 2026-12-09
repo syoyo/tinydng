@@ -1078,3 +1078,13 @@ Validation sweep after pass 14 (same day):
 - Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
   `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
   corpus images matched.
+
+### Pass 79 (2026-12-09): dngunit checks for the tag cursor and code mirror
+
+- `tests/Unit.lean`: pins `packbitsTags` on a literal+repeat input (`[0, 4]`)
+  and with a skipped no-op (`[1]`), plus `lzwCodes` on a hand-built
+  clear+literal+EOI stream (`[65]`) and its bit bound
+  (`length ≤ stream.size * 8 / 9`).
+- Verification: `lake build` green (97 jobs), `check_no_sorry.sh` ok,
+  `dngunit` all checks passed, `dngdiff` 1/1 colorchart and 11/11 generated
+  corpus images matched.
