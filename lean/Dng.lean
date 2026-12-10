@@ -41,6 +41,9 @@ import Dng.Proofs.LjpegEncode
 import Dng.Proofs.LjpegOutput
 import Dng.Proofs.LjpegHeader
 import Dng.Proofs.LjpegEncDec
+import Dng.Proofs.LjpegMultiRecon
+import Dng.Proofs.LjpegHeaderM
+import Dng.Proofs.LjpegEncDecMulti
 import Dng.Proofs.TiffWrite
 import Dng.Proofs.TiffEntry
 import Dng.Proofs.TiffIfd

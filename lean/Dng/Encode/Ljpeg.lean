@@ -71,6 +71,43 @@ def ljpegEncode (w h pred : Nat) (samples : Array Nat) : ByteArray :=
   let head : ByteArray := ⟨(([(0xFF : UInt8), 0xD8] ++ sof ++ dht ++ sos : List UInt8)).toArray⟩
   head ++ packStuff bits ++ ⟨#[0xFF, 0xD9]⟩
 
+/-! ## Multi-component (interleaved) encoder -/
+
+/-- Component plane `c` of an interleaved `spp`-sample raster of `n` pixels. -/
+def planeOf (n spp c : Nat) (samples : Array Nat) : Array Nat :=
+  (List.range n).toArray.map (fun i => samples[i * spp + c]!)
+
+/-- Residual of scan element `k` (pixel `k / spp`, component `k % spp`): each
+component is predicted from its own plane, as in `ljpegStepMulti`. -/
+def encResidualMulti (w n spp pred : Nat) (samples : Array Nat) (k : Nat) : Int :=
+  ljpegResidual w { precision := 16, predictor := pred } (planeOf n spp (k % spp) samples) (k / spp)
+
+def encBitsMulti (w h spp pred : Nat) (samples : Array Nat) : List Bool :=
+  ((List.range (w * h * spp)).map (encResidualMulti w (w * h) spp pred samples)).flatMap
+    encResidualBits
+
+/-- DHT segment (one table, id 0) shared by every component. -/
+def encDht : List UInt8 :=
+  [(0xFF : UInt8), 0xC4] ++ be16 (2 + 1 + 16 + 17) ++ [(0x00 : UInt8)] ++
+    ((List.range 16).map (fun i => UInt8.ofNat (encCounts[i + 1]!))) ++
+    (encSyms.toList.map UInt8.ofNat)
+
+/-- SOI + SOF3 (`spp` components, ids `1..spp`, 1x1) + DHT + SOS (all
+components on table 0, selector `pred`). -/
+def encHeaderM (w h spp pred : Nat) : List UInt8 :=
+  [(0xFF : UInt8), 0xD8, 0xFF, 0xC3] ++ be16 (8 + 3 * spp) ++ [(16 : UInt8)] ++ be16 h ++ be16 w ++
+    [UInt8.ofNat spp] ++
+  (List.range spp).flatMap (fun c => [UInt8.ofNat (c + 1), 0x11, 0]) ++
+  encDht ++ [(0xFF : UInt8), 0xDA] ++ be16 (6 + 2 * spp) ++ [UInt8.ofNat spp] ++
+  (List.range spp).flatMap (fun c => [UInt8.ofNat (c + 1), 0]) ++
+  [UInt8.ofNat pred, 0, 0]
+
+/-- Encode a `w x h` image with `spp` interleaved 16-bit components per pixel
+(`samples[(y*w + x)*spp + c]`) as one interleaved SOF3 scan. -/
+def ljpegEncodeMulti (w h spp pred : Nat) (samples : Array Nat) : ByteArray :=
+  ⟨(encHeaderM w h spp pred ++ stuffBytes (packBytes (encBitsMulti w h spp pred samples)) ++
+    [0xFF, 0xD9]).toArray⟩
+
 /-- Little-endian 16-bit bytes of the samples (the decoder's output layout). -/
 def le16Bytes (samples : Array Nat) : Array UInt8 :=
   samples.foldl (fun acc v => (acc.push (UInt8.ofNat (v % 256))).push (UInt8.ofNat (v / 256 % 256))) #[]

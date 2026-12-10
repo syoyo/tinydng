@@ -1680,3 +1680,23 @@ Validation sweep after pass 14 (same day):
   records a status, and `td_decode_window` treats `par.failed` as failure.
 - Gate: lake build, dngunit, dngdiff 33/33, dngencdiff 192/192, dngfuzz seeds
   11, 23-26, 405-408: 0 divergences; sanitize clean.
+
+## Pass 129 — Multi-component LJPEG encoder + round trip (item #2)
+
+- `Encode/Ljpeg.lean`: `ljpegEncodeMulti w h spp pred` — one interleaved SOF3
+  scan, component ids 1..spp (1x1), all components on the shared table 0;
+  residual of scan element k is predicted from its own plane (`planeOf`).
+- `Proofs/LjpegMultiRecon.lean`: invariant `MInv` (planes agree below k in
+  scan order, interleaved output bytes = LE16 of current planes);
+  `mInv_step`/`mInv_fold`/`mInv_out`.
+- `Proofs/LjpegHeaderM.lean`: position-generic `parseJpeg_sof/dht/sos`
+  segment lemmas and `parseJpeg_encHeaderM` for the variable-length header.
+- `Proofs/LjpegEncDecMulti.lean`: **`ljpegDecodeMulti_ljpegEncodeMulti`**
+  (1 ≤ spp ≤ 16, selectors 1..7, dims < 65536) and the dispatcher corollary
+  `ljpegDecodeBytes_ljpegEncodeMulti` (spp ≥ 2).
+- Scope: tiles are per-segment LJPEG streams (TIFF layer, item #1); restart
+  markers are rejected by the modelled decoder (as by C's destuffer), so no
+  RST encoder was added.
+- Validation: dngunit check over spp 2..4 x selectors 1..7; one-off C check —
+  84 Lean-encoded streams (4 geometries x spp 2..4 x selectors 1..7) decode
+  bit-exactly with `tdng_lj92_decode`.

@@ -168,6 +168,13 @@ def main : IO UInt32 := do
     let smp : Array Nat := #[0, 65535, 1, 32768, 32767, 7, 65534, 2, 40000, 3, 9, 65535]
     ljpegDecodeBytes (ljpegEncode 4 3 (p + 1) smp) 4 3 1 == some (le16Bytes smp))
   failures := failures + (← check "ljpegEncode round trip, selectors 1..7" rt)
+  -- Multi-component (interleaved) encoder, 2..4 components, every selector.
+  let rtm := (List.range 3).all (fun s => (List.range 7).all (fun p =>
+    let spp := s + 2
+    let smp : Array Nat := (List.range (4 * 3 * spp)).toArray.map
+      (fun i => (i * 40503 + spp * 977 + p * 13) % 65536)
+    ljpegDecodeBytes (ljpegEncodeMulti 4 3 spp (p + 1) smp) 4 3 spp == some (le16Bytes smp)))
+  failures := failures + (← check "ljpegEncodeMulti round trip, spp 2..4, selectors 1..7" rtm)
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0
