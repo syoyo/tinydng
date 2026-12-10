@@ -48,6 +48,13 @@ import Dng.Proofs.TiffScatterGen
 import Dng.Encode.TiffGrid
 import Dng.Proofs.TiffGridEntry
 import Dng.Proofs.TiffGridIfd
+import Dng.Proofs.TiffGridLayout
+import Dng.Proofs.TiffGridParse
+import Dng.Proofs.TiffGridIfdParse
+import Dng.Proofs.TiffGridSegs
+import Dng.Proofs.TiffGridDoc
+import Dng.Proofs.TiffGridBlock
+import Dng.Proofs.TiffGridRoundTrip
 import Dng.Proofs.TiffWrite
 import Dng.Proofs.TiffEntry
 import Dng.Proofs.TiffIfd

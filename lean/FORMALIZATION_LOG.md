@@ -1714,3 +1714,32 @@ Validation sweep after pass 14 (same day):
   padded).
 - Remaining for #1: generalized writer (multi-strip / tiled / spp > 1,
   out-of-line arrays) and its parse-layer lemmas feeding `decodeImage_grid`.
+
+## Pass 131 — Item #1 done: grid TIFF writer round trip (strips/tiles, spp 1..16)
+
+- `Encode/TiffGrid.lean`: `tiffWriteGrid` restated through `GridCfg`
+  (`rects`, `payloads`, `ents`, `pre`, `write`); output is byte-identical to
+  the previous writer (160-file regeneration diffed equal).
+- `Proofs/TiffGridEntry` / `TiffGridIfd`: entry rows of any count, inline or
+  external, parse back (`parseEntryRow_A`, `aEntry_uintAt`,
+  `aEntry_readU64Array`); the IFD loop is a fold of `applyEntry`
+  (`entriesLoop_fold`) with per-tag steps.
+- `Proofs/TiffGridLayout` / `TiffGridParse`: byte layout of header, count,
+  rows, next-IFD, external arrays, and each payload (`write_payload`);
+  `gridRowAt` gives the parser's view of every row.
+- `Proofs/TiffGridIfdParse` / `TiffGridSegs` / `TiffGridDoc`: the strip
+  (9 entries) and tile (10 entries) folds, `buildSegments` = the strip/tile
+  segment list (`forIn_push_all` + payload bounds), `parseIFD_grid`, and
+  `parseDocument_grid` (one image).
+- `Proofs/TiffGridBlock`: every segment's `decodeBlock` returns the
+  `le16Bytes` of its block (raw via the bps-16 unpack spec, LJPEG via the
+  single/multi-component round trips) and that block matches the image
+  (`blockMatches_of`, zero padding outside the image).
+- `Proofs/TiffGridRoundTrip`: **`tiffWriteGrid_roundtrip`**: for strips or
+  tiles, compression 1 or 7 (selectors 1..7), 1..16 chunky 16-bit samples,
+  with 32-bit geometry/file-size bounds, dims/strip rows/tile sizes < 65536
+  and the decode memory cap, the file parses to exactly one image whose
+  decode is the input's little-endian bytes. Axioms: propext,
+  Classical.choice, Quot.sound.
+- Validation: full capped build, no sorry, dngunit, dngdiff 33/33,
+  dngencdiff 192/192; 160 grid files decode in Lean and C (one-off harness).
