@@ -117,4 +117,39 @@ theorem parseHeader_tiffWrite (w h comp pred : Nat) (samples : Array Nat)
   apply parseHeader_le _ off (by show 8 ≤ (Array.size _); simp) hoff <;>
     (rw [get!_prefix _ _ _ (by simp)]; rfl)
 
+theorem extract_mid (P X Y : Array UInt8) :
+    (P ++ X ++ Y).extract P.size (P.size + X.size) = X := by
+  apply Array.ext
+  · simp
+  · intro i h1 h2
+    simp only [Array.getElem_extract]
+    rw [Array.getElem_append_left (by simp; omega), Array.getElem_append_right (by omega)]
+    simp
+
+/-- **Strip placement.** The bytes at `[8, 8 + n)` of the writer's output
+(the StripOffsets/StripByteCounts window it records) are exactly the strip. -/
+theorem tiffWrite_strip (w h comp pred : Nat) (samples : Array Nat) :
+    (tiffWriteMono16 w h comp pred samples).extract 8
+      (8 + (tiffStrip w h comp pred samples).size) = tiffStrip w h comp pred samples := by
+  apply ByteArray.ext
+  have hD := tiffWrite_data w h comp pred samples
+  have hL : (le32L (tiffIfdOff w h comp pred samples)).length = 4 := by simp [le32L, le16L]
+  have hP : ((#[0x49, 0x49, 42, 0] : Array UInt8) ++
+      (le32L (tiffIfdOff w h comp pred samples)).toArray).size = 8 := by simp [hL]
+  have hE : (ByteArray.emptyWithCapacity 0).data = #[] := rfl
+  simp only [ByteArray.extract, ByteArray.copySlice, ByteArray.empty, hE]
+  rw [hD]
+  have hx := extract_mid ((#[0x49, 0x49, 42, 0] : Array UInt8) ++
+      (le32L (tiffIfdOff w h comp pred samples)).toArray)
+    (tiffStrip w h comp pred samples).data
+    ((if (tiffStrip w h comp pred samples).size % 2 == 1 then ([0] : List UInt8) else []) ++
+          (le16L 9 ++ ([(256, 4, w), (257, 4, h), (258, 3, 16), (259, 3, comp), (262, 3, 1),
+            (273, 4, 8), (277, 3, 1), (278, 4, h),
+            (279, 4, (tiffStrip w h comp pred samples).size)].flatMap
+              (fun (t, ty, v) => ifdEntry t ty v)) ++ le32L 0 : List UInt8)).toArray
+  rw [hP] at hx
+  simp only [Nat.add_sub_cancel_left, Nat.zero_add, Array.extract_empty, Array.empty_append,
+    Array.append_empty]
+  simpa using hx
+
 end Dng

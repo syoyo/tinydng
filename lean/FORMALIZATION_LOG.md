@@ -1649,3 +1649,8 @@ Validation sweep after pass 14 (same day):
 - `Proofs/LjpegHeader.lean`: `encHeader` (63 bytes), `encTable_built` (`decide +kernel`, no native code), `parseJpeg_encHeader` — the decoder's marker walk over the encoder header yields `encInfo w h pred` exactly (symbolic w/h/pred, per-byte read facts instead of a global rewrite, which hit simp step limits).
 - `Proofs/LjpegEncDec.lean`: **`ljpegDecodeSingle_ljpegEncode`** — for 0<w,h<65536, selector 1..7, 16-bit samples: `ljpegDecodeSingle (ljpegEncode w h pred s) w h 1 = some (le16Bytes s)`.
 - Validation: dngfuzz seeds 7-9 x 100/file over LJPEG corpus + colorchart (4800 mutants, 0 divergences); sanitize.sh clean.
+
+## Pass 126 — TIFF writer layout
+
+- `Proofs/TiffWrite.lean`: `tiffWrite_data` (byte layout), `u32le_toNat`, generic `parseHeader_le`, **`parseHeader_tiffWrite`** (the reader sees LE classic TIFF, first IFD = `tiffIfdOff`), **`tiffWrite_strip`** (bytes `[8, 8+n)` are the strip).
+- Not yet proven: IFD entry parsing → `buildSegments` → `decodeImage` for the writer's output (the writer→reader chain is covered executably by `dngencdiff`, 192/192 through both C and Lean).
