@@ -161,12 +161,23 @@ def main (args : List String) : IO UInt32 := do
   let files := if args.isEmpty then corpus else args
   let mut totalImages := 0
   let mut bad := 0
+  let mut skipped := 0
   for path in files do
+    -- The corpus is not committed; default-corpus runs skip absent files
+    -- (explicit paths must exist).
+    if args.isEmpty then
+      unless ← System.FilePath.pathExists path do
+        IO.eprintln s!"dngdiff: skipping missing corpus file: {path}"
+        skipped := skipped + 1
+        continue
     let (ok, failed) ← checkFile path
     totalImages := totalImages + ok + failed
     bad := bad + failed
   if bad == 0 then
-    IO.println s!"dngdiff: {files.length} files, {totalImages} images matched"
+    if files.length == skipped then
+      IO.eprintln "dngdiff: no corpus files found"
+      return 1
+    IO.println s!"dngdiff: {files.length - skipped} files, {totalImages} images matched"
     return 0
   else
     IO.eprintln s!"dngdiff: {bad} of {totalImages} images failed"

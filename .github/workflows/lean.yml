@@ -17,6 +17,14 @@ jobs:
         run: cd lean && bash tests/check_no_sorry.sh
       - name: Build tinydng v3 + FFI oracle
         run: cd lean && bash ffi/build.sh
+      - name: Generate corpus
+        run: |
+          cc -std=c11 -O1 -I. lean/tests/gen_v3_corpus.c tinydng_api.c tinydng_io.c \
+            tinydng_tiff.c tinydng_dng.c tinydng_codec.c tinydng_write.c \
+            tinydng_psd.c tinydng_miniz.c tinydng_stb_image.c tiny_dng_ljpeg92_v2.c -lm -lpthread -o gen_v3_corpus
+          mkdir -p lean/tests/corpus/generated lean/tests/corpus/ljpeg
+          ./gen_v3_corpus lean/tests/corpus/generated
+          ./gen_v3_corpus lean/tests/corpus/ljpeg lj
       - name: Build model and proofs
         run: cd lean && lake build
       - name: Unit checks

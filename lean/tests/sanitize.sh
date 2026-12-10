@@ -29,6 +29,10 @@ done
 
 status=0
 while IFS= read -r path; do
+  if [ ! -f "$pkg/$path" ]; then
+    printf 'sanitize: skipping missing corpus file: %s\n' "$path" >&2
+    continue
+  fi
   if ! ASAN_OPTIONS=detect_leaks=0 "$out/td_decode_hash" "$pkg/$path" >/dev/null; then
     printf 'sanitizer failure: %s\n' "$path" >&2
     status=1

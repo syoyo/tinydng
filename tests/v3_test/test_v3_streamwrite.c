@@ -515,6 +515,15 @@ static int test_real_corpus(const char *root) {
 
   snprintf(path, sizeof(path), "%s/pixel3.dng", root);
   {
+    /* The real-camera fixture is not committed; skip when absent. */
+    FILE *probe = fopen(path, "rb");
+    if (!probe) {
+      printf("SKIP: real corpus streaming round-trip (%s not found)\n", path);
+      return 1;
+    }
+    fclose(probe);
+  }
+  {
     tinydng_open_options oopts;
     memset(&oopts, 0, sizeof(oopts));
     oopts.flags = TINYDNG_OPEN_PARSE_SUBIFDS;
