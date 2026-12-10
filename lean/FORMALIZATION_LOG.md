@@ -1700,3 +1700,17 @@ Validation sweep after pass 14 (same day):
 - Validation: dngunit check over spp 2..4 x selectors 1..7; one-off C check —
   84 Lean-encoded streams (4 geometries x spp 2..4 x selectors 1..7) decode
   bit-exactly with `tdng_lj92_decode`.
+
+## Pass 130 — Item #1 stage 1: decode over arbitrary strip/tile grids
+
+- `Proofs/TiffScatterGen.lean`: `scatterBlockWith` is a fold of byte writes
+  (`scatterBlockWith_eq`, `applyWrites_get`); `decodeImage_grid`: for a
+  chunky 16-bit image with any spp 1..16, if every segment decodes to a block
+  matching its (clipped, possibly padded) rectangle of the target and the
+  segments cover the image, `decodeImage` returns the target exactly.
+- `stripSegments_cover` / `tileSegments_cover`: the segment functions
+  `buildSegmentsDispatch` uses (`stripSegment`, `tileSegment`) cover every
+  pixel, for any rows-per-strip / tile size (edge strips clipped, edge tiles
+  padded).
+- Remaining for #1: generalized writer (multi-strip / tiled / spp > 1,
+  out-of-line arrays) and its parse-layer lemmas feeding `decodeImage_grid`.
