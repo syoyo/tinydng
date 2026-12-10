@@ -44,3 +44,4 @@ import Dng.Proofs.LjpegEncDec
 import Dng.Proofs.TiffWrite
 import Dng.Proofs.TiffEntry
 import Dng.Proofs.TiffIfd
+import Dng.Proofs.TiffIfdLoop
