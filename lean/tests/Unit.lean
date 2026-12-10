@@ -175,6 +175,18 @@ def main : IO UInt32 := do
       (fun i => (i * 40503 + spp * 977 + p * 13) % 65536)
     ljpegDecodeBytes (ljpegEncodeMulti 4 3 spp (p + 1) smp) 4 3 spp == some (le16Bytes smp)))
   failures := failures + (← check "ljpegEncodeMulti round trip, spp 2..4, selectors 1..7" rtm)
+  -- Grid TIFF writer: strips / tiles, spp 1..4, raw and lossless JPEG.
+  let rtg := [(7, 5), (33, 17)].all (fun (w, h) => [1, 3, 4].all (fun spp => [1, 7].all (fun comp =>
+    [(false, 2, 0, 0), (false, h, 0, 0), (true, 0, 16, 16)].all (fun (tiled, rows, tw, tl) =>
+      let smp : Array Nat := (List.range (w * h * spp)).toArray.map
+        (fun i => (i * i * 2654435761 + w * 31 + spp * 977) % 65536)
+      match parseDocument (tiffWriteGrid w h spp comp 1 rows tw tl tiled smp) with
+      | .ok doc =>
+        match decodeImage doc doc.images[0]! with
+        | .ok px => px == le16Bytes smp
+        | .error _ => false
+      | .error _ => false))))
+  failures := failures + (← check "tiffWriteGrid round trip, strips/tiles, spp 1..4, raw/LJPEG" rtg)
   if failures == 0 then
     IO.println "dngunit: all checks passed"
     return 0
