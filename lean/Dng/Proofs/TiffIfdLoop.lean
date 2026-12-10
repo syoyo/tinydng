@@ -63,7 +63,7 @@ theorem parseIFDEntries_writer (doc : Document) (idx : UInt32) (start w h comp n
       st.stripOffsets = #[8] ∧ st.stripByteCounts = #[UInt64.ofNat n] ∧
       st.hasWidth = true ∧ st.hasHeight = true ∧
       st.hasTileWidth = false ∧ st.image.planarConfiguration = 1 ∧ st.hasRows = true ∧
-      st.jpegIfOffset = 0 ∧ st.exifIfdOffset = none := by
+      st.jpegIfOffset = 0 ∧ st.exifIfdOffset = none ∧ st.subIFDs = #[] := by
   have u0 := wEntry_uintAt doc (start + 0 * 12) 256 4 w hbig (by decide) (by first | (simp; omega) | simp) (by omega) hb0
   have u1 := wEntry_uintAt doc (start + 1 * 12) 257 4 h hbig (by decide) (by first | (simp; omega) | simp) (by omega) hb1
   have u2 := wEntry_uintAt doc (start + 2 * 12) 258 3 16 hbig (by decide) (by first | (simp; omega) | simp) (by omega) hb2
@@ -88,7 +88,7 @@ theorem parseIFDEntries_writer (doc : Document) (idx : UInt32) (start w h comp n
   refine ⟨_, rfl, ?_⟩
   simp only [List.forIn_nil]
   exact ⟨trivial, trivial, rfl, trivial, rfl, trivial, rfl, trivial, trivial, trivial,
-    trivial, trivial, trivial, trivial, trivial⟩
+    trivial, trivial, trivial, trivial, trivial, trivial⟩
 
 theorem ifdEntry_length (t ty v : Nat) : (ifdEntry t ty v).length = 12 := by
   rw [ifdEntry_eq]; split <;> simp
@@ -200,7 +200,7 @@ theorem parseIFDEntries_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred
       st.stripByteCounts = #[UInt64.ofNat (tiffStrip w h comp pred samples).size] ∧
       st.hasWidth = true ∧ st.hasHeight = true ∧
       st.hasTileWidth = false ∧ st.image.planarConfiguration = 1 ∧ st.hasRows = true ∧
-      st.jpegIfOffset = 0 ∧ st.exifIfdOffset = none := by
+      st.jpegIfOffset = 0 ∧ st.exifIfdOffset = none ∧ st.subIFDs = #[] := by
   have R := tiffWrite_rows w h comp pred samples
   rw [← hdata] at R
   have hsz := tiffWrite_size w h comp pred samples

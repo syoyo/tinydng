@@ -47,3 +47,4 @@ import Dng.Proofs.TiffIfd
 import Dng.Proofs.TiffIfdLoop
 import Dng.Proofs.TiffSegs
 import Dng.Proofs.TiffScatter
+import Dng.Proofs.TiffRoundTrip

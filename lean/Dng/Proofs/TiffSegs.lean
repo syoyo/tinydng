@@ -68,6 +68,45 @@ theorem tiffWrite_count (w h comp pred : Nat) (samples : Array Nat) :
     rw [List.getElem?_append_right (by rw [hpad]; omega), hpad, Nat.add_sub_cancel_left]
     rfl
 
+theorem tiffWrite_tail (w h comp pred : Nat) (samples : Array Nat) :
+    ∀ j, j < 4 → (tiffWriteMono16 w h comp pred samples).get!
+      (tiffIfdOff w h comp pred samples + 2 + 108 + j) = 0 := by
+  intro j hj
+  have hD := tiffWrite_data w h comp pred samples
+  generalize tiffWriteMono16 w h comp pred samples = D at hD ⊢
+  obtain ⟨arr⟩ := D
+  simp only at hD
+  subst hD
+  have hL : (le32L (tiffIfdOff w h comp pred samples)).length = 4 := by simp [le32L, le16L]
+  generalize hS : tiffStrip w h comp pred samples = S
+  have hoff : tiffIfdOff w h comp pred samples = 8 + S.size + S.size % 2 := by
+    rw [← hS]; rfl
+  rw [hoff] at hL ⊢
+  generalize (le32L (8 + S.size + S.size % 2)) = L at hL ⊢
+  have hA : ((#[0x49, 0x49, 42, 0] : Array UInt8) ++ L.toArray ++ S.data).size = 8 + S.size := by
+    simp [hL]
+  have hpad : (if (S.size % 2 == 1) = true then ([0] : List UInt8) else []).length = S.size % 2 := by
+    split <;> simp_all <;> omega
+  have hlen : (List.flatMap (fun (x : Nat × Nat × Nat) => ifdEntry x.fst x.2.fst x.2.snd)
+      [(256, 4, w), (257, 4, h), (258, 3, 16), (259, 3, comp), (262, 3, 1), (273, 4, 8),
+        (277, 3, 1), (278, 4, h), (279, 4, S.size)]).length = 108 := by
+    simp [ifdEntry_length]
+  rw [show 8 + S.size + S.size % 2 + 2 + 108 + j = ((#[0x49, 0x49, 42, 0] : Array UInt8) ++
+      L.toArray ++ S.data).size + (S.size % 2 + (2 + (108 + j))) by rw [hA]; omega]
+  rw [get!_of_list _ _ _ (by simp only [List.length_append, hpad, hlen]; simp [le16L, le32L, ifdEntry_length]; omega)]
+  simp only [List.getD_eq_getElem?_getD]
+  rw [List.getElem?_append_right (by rw [hpad]; omega), hpad,
+    show S.size % 2 + (2 + (108 + j)) - S.size % 2 = 2 + (108 + j) by omega]
+  have hl2 : (le16L 9 ++ List.flatMap (fun (x : Nat × Nat × Nat) => ifdEntry x.fst x.2.fst x.2.snd)
+      [(256, 4, w), (257, 4, h), (258, 3, 16), (259, 3, comp), (262, 3, 1), (273, 4, 8),
+        (277, 3, 1), (278, 4, h), (279, 4, S.size)]).length = 110 := by
+    rw [List.length_append, hlen]; rfl
+  rw [List.getElem?_append_right (by rw [hl2]; omega), hl2,
+    show 2 + (108 + j) - 110 = j by omega]
+  have : le32L 0 = [0, 0, 0, 0] := rfl
+  rw [this]
+  rcases (show j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 by omega) with rfl | rfl | rfl | rfl <;> rfl
+
 theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
     (samples : Array Nat)
     (hdata : doc.data = tiffWriteMono16 w h comp pred samples)
@@ -80,7 +119,8 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
       st.image.bitsPerSample = 16 ∧ st.image.compression = UInt16.ofNat comp ∧
       st.image.samplesPerPixel = 1 ∧ st.image.planarConfiguration = 1 ∧
       st.image.segments = #[oneStrip st.image 8
-        (UInt64.ofNat (tiffStrip w h comp pred samples).size)] := by
+        (UInt64.ofNat (tiffStrip w h comp pred samples).size)] ∧
+      st.hasWidth = true ∧ st.hasHeight = true ∧ st.subIFDs = #[] ∧ st.nextIFD = 0 := by
   have E := parseIFDEntries_tiffWrite doc idx w h comp pred samples hdata hbig htiff hw hh hc hn
   obtain ⟨st, hrun, E⟩ := E
   have hW := E.1; have hH := E.2.1; have hB := E.2.2.1; have hC := E.2.2.2.1
@@ -88,7 +128,8 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
   have hN := E.2.2.2.2.2.2.2.1; have hhw := E.2.2.2.2.2.2.2.2.1
   have hhh := E.2.2.2.2.2.2.2.2.2.1; have htw := E.2.2.2.2.2.2.2.2.2.2.1
   have hpl := E.2.2.2.2.2.2.2.2.2.2.2.1; have hrows := E.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hjp := E.2.2.2.2.2.2.2.2.2.2.2.2.2.1; have hex := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hjp := E.2.2.2.2.2.2.2.2.2.2.2.2.2.1; have hex := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hsub := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   clear E
   have hsz := tiffWrite_size w h comp pred samples
   rw [← hdata] at hsz
@@ -128,10 +169,20 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
     show ¬ (9 > 4096) by decide, Nat.reduceMul]
   simp only [hex]
   rw [if_pos (by simp [hhw, hhh])]
+  have hnx : (decU32 false (doc.data.extract (tiffIfdOff w h comp pred samples + 2 + 108)
+      (tiffIfdOff w h comp pred samples + 2 + 108 + 4)) 0).toNat = 0 := by
+    have ht := tiffWrite_tail w h comp pred samples
+    rw [← hdata] at ht
+    rw [decU32_le]
+    have e : ∀ j, j < 4 → ((doc.data.extract (tiffIfdOff w h comp pred samples + 2 + 108)
+        (tiffIfdOff w h comp pred samples + 2 + 108 + 4)).get! j).toNat = 0 := by
+      intro j hj
+      rw [extract_get! _ _ _ _ (by omega) (by omega), ht j hj]; rfl
+    rw [e 0 (by decide), e 1 (by decide), e 2 (by decide), e 3 (by decide)]
   generalize (decU32 false (doc.data.extract (tiffIfdOff w h comp pred samples + 2 + 108)
-    (tiffIfdOff w h comp pred samples + 2 + 108 + 4)) 0).toNat = nx
+    (tiffIfdOff w h comp pred samples + 2 + 108 + 4)) 0).toNat = nx at hnx
   rw [hseg2 nx]
-  refine ⟨_, rfl, ?_, ?_, hB, ?_, hS, hpl, rfl⟩
+  refine ⟨_, rfl, ?_, ?_, hB, ?_, hS, hpl, rfl, hhw, hhh, hsub, hnx⟩
   · show st.image.width = _; rw [hW]
     apply UInt32.toNat_inj.mp; simp [UInt64.toNat_ofNat', UInt32.toNat_ofNat']
   · show st.image.height = _; rw [hH]
