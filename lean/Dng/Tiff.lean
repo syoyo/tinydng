@@ -577,9 +577,9 @@ def applyEntry (doc : Document) (ifdIndex : UInt32) (st : ParsedIFD)
       if e.count.toNat == 0 then return st else
       match e.uintAt doc 0 with
       | some v =>
-          if v.toNat > 0xFFFF then
-            throw { status := .unsupported, stage := .ifd, ifd := ifdIndex,
-                    tag := e.tag, message := "bits_per_sample exceeds 16-bit range" }
+          -- C (`td_parse_ifd`) records an error for > 16-bit values but keeps
+          -- parsing with the tag ignored (found by dngfuzz).
+          if v.toNat > 0xFFFF then return st
           else return { st with image := { st.image with bitsPerSample := v.toUInt16 }, hasBps := true }
       | none => return st
   | 0x0115 =>

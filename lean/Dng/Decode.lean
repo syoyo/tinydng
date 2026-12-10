@@ -120,7 +120,8 @@ def foldlMError {α β : Type} (f : β → α → Except Error β) : List α →
 def decodeBlock (doc : Document) (img : ImageInfo) (seg : Segment)
     (bw bh effSpp : Nat) : Except Error (Array UInt8) := do
   let blk ←
-    if img.compression == 7 && img.bitsPerSample.toNat > 8 then
+    -- C routes both OLD_JPEG (6) and NEW_JPEG (7) above 8 bits to LJPEG.
+    if (img.compression == 6 || img.compression == 7) && img.bitsPerSample.toNat > 8 then
       -- `ljpegDecodeBytes` dispatches multi-component (interleaved) frames
       -- to the verified `ljpegDecodeMulti` scan.
       let raw ← segmentInput doc seg seg.byteCount.toNat

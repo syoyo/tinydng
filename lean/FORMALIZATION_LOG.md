@@ -1661,3 +1661,8 @@ Validation sweep after pass 14 (same day):
 - `Proofs/TiffScatter.lean`: `Filled` invariant, `scatterBlock_full` (one full-image single-sample 16-bit strip at the origin scatters to itself).
 - `Proofs/TiffRoundTrip.lean`: `decodeImage_tiffWrite_ljpeg` and the capstone **`tiffWrite_ljpeg_roundtrip`**: for 0<w,h<65536, selector 1..7, 16-bit samples (and the file under 4 GiB / decode cap), `parseDocument (tiffWriteMono16 w h 7 pred samples)` yields one image, and `decodeImage` on it returns `le16Bytes samples`. 
 - `Proofs/TiffRoundTripRaw.lean`: `decodeImage_tiffWrite_raw` and **`tiffWrite_raw_roundtrip`** (compression 1, via `unpackBlock_bps16_eq_spec`). M3 is complete: both writer paths round-trip through `parseDocument` + `decodeImage` by proof.
+
+## Pass 127 — M4 fuzz sweep
+
+- dngfuzz seeds 10-22 x 100/file over LJPEG corpus + colorchart (20,800 mutants) and seeds 400-404 on the default corpus (20,000 mutants).
+- Seed 11 found 2 model divergences, both fixed to mirror C: (1) BitsPerSample > 0xFFFF is ignored with parsing continuing (C sets an error but does not abort), Lean previously threw; (2) OLD_JPEG (6) above 8 bits decodes through LJPEG like NEW_JPEG (7). After the fix: 0 divergences on every seed; dngdiff 33/33, dngencdiff 192/192, dngunit ok, no sorry.
