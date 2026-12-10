@@ -1654,3 +1654,4 @@ Validation sweep after pass 14 (same day):
 
 - `Proofs/TiffWrite.lean`: `tiffWrite_data` (byte layout), `u32le_toNat`, generic `parseHeader_le`, **`parseHeader_tiffWrite`** (the reader sees LE classic TIFF, first IFD = `tiffIfdOff`), **`tiffWrite_strip`** (bytes `[8, 8+n)` are the strip).
 - Not yet proven: IFD entry parsing → `buildSegments` → `decodeImage` for the writer's output (the writer→reader chain is covered executably by `dngencdiff`, 192/192 through both C and Lean).
+- `Proofs/TiffEntry.lean`: `decU16_le`/`decU32_le` (LE byte composition), `parseEntryRow_ifdEntry` (a writer `ifdEntry` row parses to `wEntry`: tag, type, count 1, inline offset) and `wEntry_uintAt` (its value reads back) for SHORT and LONG entries.

@@ -42,3 +42,4 @@ import Dng.Proofs.LjpegOutput
 import Dng.Proofs.LjpegHeader
 import Dng.Proofs.LjpegEncDec
 import Dng.Proofs.TiffWrite
+import Dng.Proofs.TiffEntry
