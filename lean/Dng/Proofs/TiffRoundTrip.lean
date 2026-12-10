@@ -87,7 +87,7 @@ theorem tiffWrite_ljpeg_roundtrip (w h pred : Nat) (samples : Array Nat)
   generalize hD : tiffWriteMono16 w h 7 pred samples = data at hhdr hsz
   let base : Document := { data, bigEndian := false, bigtiff := false }
   have hwh : w * h ≤ 1 <<< 30 := by simp only [decodeMemoryCap] at hcap; simp; omega
-  obtain ⟨st, hpi, hW, hH, hB, hC, hS, hP, hseg, hhw, hhh, hsub, hnx⟩ :=
+  obtain ⟨st, hpi, hW, hH, hB, hC, hS, hP, hseg, hhw, hhh, hsub, hnx, _⟩ :=
     parseIFD_tiffWrite base 0 w h 7 pred samples hD.symm rfl rfl hw hh hwh (by omega) (by omega)
       (by decide) (by omega)
   unfold parseDocument

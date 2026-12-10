@@ -120,7 +120,8 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
       st.image.samplesPerPixel = 1 ∧ st.image.planarConfiguration = 1 ∧
       st.image.segments = #[oneStrip st.image 8
         (UInt64.ofNat (tiffStrip w h comp pred samples).size)] ∧
-      st.hasWidth = true ∧ st.hasHeight = true ∧ st.subIFDs = #[] ∧ st.nextIFD = 0 := by
+      st.hasWidth = true ∧ st.hasHeight = true ∧ st.subIFDs = #[] ∧ st.nextIFD = 0 ∧
+      st.image.predictor = 1 := by
   have E := parseIFDEntries_tiffWrite doc idx w h comp pred samples hdata hbig htiff hw hh hc hn
   obtain ⟨st, hrun, E⟩ := E
   have hW := E.1; have hH := E.2.1; have hB := E.2.2.1; have hC := E.2.2.2.1
@@ -129,7 +130,8 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
   have hhh := E.2.2.2.2.2.2.2.2.2.1; have htw := E.2.2.2.2.2.2.2.2.2.2.1
   have hpl := E.2.2.2.2.2.2.2.2.2.2.2.1; have hrows := E.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hjp := E.2.2.2.2.2.2.2.2.2.2.2.2.2.1; have hex := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hsub := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  have hsub := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hpred := E.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   clear E
   have hsz := tiffWrite_size w h comp pred samples
   rw [← hdata] at hsz
@@ -182,7 +184,7 @@ theorem parseIFD_tiffWrite (doc : Document) (idx : UInt32) (w h comp pred : Nat)
   generalize (decU32 false (doc.data.extract (tiffIfdOff w h comp pred samples + 2 + 108)
     (tiffIfdOff w h comp pred samples + 2 + 108 + 4)) 0).toNat = nx at hnx
   rw [hseg2 nx]
-  refine ⟨_, rfl, ?_, ?_, hB, ?_, hS, hpl, rfl, hhw, hhh, hsub, hnx⟩
+  refine ⟨_, rfl, ?_, ?_, hB, ?_, hS, hpl, rfl, hhw, hhh, hsub, hnx, hpred⟩
   · show st.image.width = _; rw [hW]
     apply UInt32.toNat_inj.mp; simp [UInt64.toNat_ofNat', UInt32.toNat_ofNat']
   · show st.image.height = _; rw [hH]
