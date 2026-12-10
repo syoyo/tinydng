@@ -38,3 +38,6 @@ import Dng.Proofs.LjpegEntropy
 import Dng.Encode.Ljpeg
 import Dng.Encode.Tiff
 import Dng.Proofs.LjpegEncode
+import Dng.Proofs.LjpegOutput
+import Dng.Proofs.LjpegHeader
+import Dng.Proofs.LjpegEncDec

@@ -1642,3 +1642,10 @@ Validation sweep after pass 14 (same day):
 - `Encode/Ljpeg.lean`: packing split into `packBytes`/`stuffBytes`; `encTable` is a literal (category i ↦ 5-bit code i), pinned by `dngunit` against `buildLjpegH encSyms encCounts`; `dngunit` also round-trips all 7 selectors.
 - `Proofs/LjpegEncode.lean`: `bitAt_packBytes` (packed bytes read back the encoder's bits), `entropyStream_go_stuffed`/`entropyStream_encoded` (destuffing recovers the packed bytes exactly), `encTable_lookup_{hit,none}`, `streamHolds_encode`, and the capstone `ljpeg_encode_decode_scan`: the decoder's scan loop over the encoder's packed bits reconstructs every sample.
 - Gate: lake build, no sorry, dngunit, dngdiff 33/33, dngencdiff 192/192.
+
+## Pass 125 — end-to-end LJPEG encode/decode theorem
+
+- `Proofs/LjpegOutput.lean`: `Coupled` invariant (output bytes = LE16 of the sample array) preserved by `ljpegUpd`; `ljpeg_encode_decode_scan_out` pins the scan's byte output to `le16Bytes orig`.
+- `Proofs/LjpegHeader.lean`: `encHeader` (63 bytes), `encTable_built` (`decide +kernel`, no native code), `parseJpeg_encHeader` — the decoder's marker walk over the encoder header yields `encInfo w h pred` exactly (symbolic w/h/pred, per-byte read facts instead of a global rewrite, which hit simp step limits).
+- `Proofs/LjpegEncDec.lean`: **`ljpegDecodeSingle_ljpegEncode`** — for 0<w,h<65536, selector 1..7, 16-bit samples: `ljpegDecodeSingle (ljpegEncode w h pred s) w h 1 = some (le16Bytes s)`.
+- Validation: dngfuzz seeds 7-9 x 100/file over LJPEG corpus + colorchart (4800 mutants, 0 divergences); sanitize.sh clean.
