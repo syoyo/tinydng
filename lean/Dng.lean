@@ -46,6 +46,8 @@ import Dng.Proofs.LjpegHeaderM
 import Dng.Proofs.LjpegEncDecMulti
 import Dng.Proofs.TiffScatterGen
 import Dng.Encode.TiffGrid
+import Dng.Proofs.TiffGridEntry
+import Dng.Proofs.TiffGridIfd
 import Dng.Proofs.TiffWrite
 import Dng.Proofs.TiffEntry
 import Dng.Proofs.TiffIfd
