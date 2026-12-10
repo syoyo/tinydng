@@ -45,3 +45,4 @@ import Dng.Proofs.TiffWrite
 import Dng.Proofs.TiffEntry
 import Dng.Proofs.TiffIfd
 import Dng.Proofs.TiffIfdLoop
+import Dng.Proofs.TiffSegs
