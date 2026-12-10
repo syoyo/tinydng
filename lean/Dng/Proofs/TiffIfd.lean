@@ -8,54 +8,68 @@ set_option linter.unusedSimpArgs false
 
 namespace Dng
 
+theorem scalarU32_of (e : Entry) (doc : Document) (v : Nat)
+    (hv : e.uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 4294967296) :
+    e.scalarU32 doc = some (UInt64.ofNat v) := by
+  have hle : ¬ (UInt64.ofNat v).toNat > 0xFFFFFFFF := by
+    simp only [UInt64.toNat_ofNat']; omega
+  simp only [Entry.scalarU32, hv, hle, if_false]
+
+theorem scalarU16_of (e : Entry) (doc : Document) (v : Nat)
+    (hv : e.uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 65536) :
+    e.scalarU16 doc = some (UInt64.ofNat v) := by
+  have hle : ¬ (UInt64.ofNat v).toNat > 0xFFFF := by
+    simp only [UInt64.toNat_ofNat']; omega
+  simp only [Entry.scalarU16, hv, hle, if_false]
+
 theorem applyEntry_width (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
-    (hv : (wEntry pos 256 4).uintAt doc 0 = some (UInt64.ofNat v)) :
+    (hv : (wEntry pos 256 4).uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 4294967296) :
     applyEntry doc i st (wEntry pos 256 4) =
       .ok { st with image := { st.image with width := (UInt64.ofNat v).toUInt32 }, hasWidth := true } := by
   have ht : (wEntry pos 256 4).tag = 256 := rfl
   have hc : (wEntry pos 256 4).count = 1 := rfl
   unfold applyEntry
-  simp only [ht, hc, hv]
+  simp only [ht, hc, scalarU32_of _ doc v hv hb]
   rfl
 
 theorem applyEntry_height (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
-    (hv : (wEntry pos 257 4).uintAt doc 0 = some (UInt64.ofNat v)) :
+    (hv : (wEntry pos 257 4).uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 4294967296) :
     applyEntry doc i st (wEntry pos 257 4) =
       .ok { st with image := { st.image with height := (UInt64.ofNat v).toUInt32 }, hasHeight := true } := by
   have ht : (wEntry pos 257 4).tag = 257 := rfl
   have hc : (wEntry pos 257 4).count = 1 := rfl
   unfold applyEntry
-  simp only [ht, hc, hv]
+  simp only [ht, hc, scalarU32_of _ doc v hv hb]
   rfl
 
 theorem applyEntry_comp (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
-    (hv : (wEntry pos 259 3).uintAt doc 0 = some (UInt64.ofNat v)) :
+    (hv : (wEntry pos 259 3).uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 65536) :
     applyEntry doc i st (wEntry pos 259 3) =
       .ok { st with image := { st.image with compression := (UInt64.ofNat v).toUInt16 }, hasCompression := true } := by
   have ht : (wEntry pos 259 3).tag = 259 := rfl
   have hc : (wEntry pos 259 3).count = 1 := rfl
   unfold applyEntry
-  simp only [ht, hc, hv]
+  simp only [ht, hc, scalarU16_of _ doc v hv hb]
   rfl
 
 theorem applyEntry_spp (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
-    (hv : (wEntry pos 277 3).uintAt doc 0 = some (UInt64.ofNat v)) :
+    (hv : (wEntry pos 277 3).uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 65536) :
     applyEntry doc i st (wEntry pos 277 3) =
       .ok { st with image := { st.image with samplesPerPixel := (UInt64.ofNat v).toUInt16 }, hasSpp := true } := by
   have ht : (wEntry pos 277 3).tag = 277 := rfl
   have hc : (wEntry pos 277 3).count = 1 := rfl
   unfold applyEntry
-  simp only [ht, hc, hv]
+  simp only [ht, hc, scalarU16_of _ doc v hv hb]
   rfl
 
 theorem applyEntry_rows (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
-    (hv : (wEntry pos 278 4).uintAt doc 0 = some (UInt64.ofNat v)) :
+    (hv : (wEntry pos 278 4).uintAt doc 0 = some (UInt64.ofNat v)) (hb : v < 4294967296) :
     applyEntry doc i st (wEntry pos 278 4) =
       .ok { st with image := { st.image with rowsPerStrip := (UInt64.ofNat v).toUInt32 }, hasRows := true } := by
   have ht : (wEntry pos 278 4).tag = 278 := rfl
   have hc : (wEntry pos 278 4).count = 1 := rfl
   unfold applyEntry
-  simp only [ht, hc, hv]
+  simp only [ht, hc, scalarU32_of _ doc v hv hb]
   rfl
 
 theorem applyEntry_bps (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : Nat)
@@ -67,7 +81,7 @@ theorem applyEntry_bps (doc : Document) (i : UInt32) (st : ParsedIFD) (pos v : N
   have hle : ¬ (UInt64.ofNat v).toNat > 0xFFFF := by
     simp only [UInt64.toNat_ofNat']; omega
   unfold applyEntry
-  simp only [ht, hc, hv, hle]
+  simp only [ht, hc, scalarU32_of _ doc v hv (by omega), hle]
   rfl
 
 theorem applyEntry_photometric (doc : Document) (i : UInt32) (st : ParsedIFD) (pos : Nat) :

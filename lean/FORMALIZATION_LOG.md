@@ -1666,3 +1666,17 @@ Validation sweep after pass 14 (same day):
 
 - dngfuzz seeds 10-22 x 100/file over LJPEG corpus + colorchart (20,800 mutants) and seeds 400-404 on the default corpus (20,000 mutants).
 - Seed 11 found 2 model divergences, both fixed to mirror C: (1) BitsPerSample > 0xFFFF is ignored with parsing continuing (C sets an error but does not abort), Lean previously threw; (2) OLD_JPEG (6) above 8 bits decodes through LJPEG like NEW_JPEG (7). After the fix: 0 divergences on every seed; dngdiff 33/33, dngencdiff 192/192, dngunit ok, no sorry.
+
+## Pass 128 — C fixes from dngfuzz (BitsPerSample range, empty strip)
+
+- C `td_parse_ifd`: BitsPerSample > 0xFFFF now fails the open with
+  E_UNSUPPORTED (it used to set `err` and keep parsing). Lean `applyEntry`
+  throws again; regression fixture R in `test_v3_security.c`.
+- Lean `applyEntry` scalar tags now model `td_read_scalar_uint{,16}`
+  (`Entry.scalarU32/scalarU16`: out-of-range values are ignored, not
+  truncated). `applyEntry_*` lemmas take the bound; writer proofs discharge it.
+- C decode worker: a block decoder failing without filling `err` (empty
+  strip -> `td_segment_bytes` NULL) was reported as success. The worker now
+  records a status, and `td_decode_window` treats `par.failed` as failure.
+- Gate: lake build, dngunit, dngdiff 33/33, dngencdiff 192/192, dngfuzz seeds
+  11, 23-26, 405-408: 0 divergences; sanitize clean.

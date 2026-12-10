@@ -560,66 +560,78 @@ def readU64Array (e : Entry) (doc : Document) (max : Nat) (ifdIndex : UInt32)
             offset := e.dataOff.toUInt64, message := "failed reading array element" }
   return vals
 
+/-- `td_read_scalar_uint`: element 0, ignored (`none`) above `UINT32_MAX`. -/
+def Entry.scalarU32 (e : Entry) (doc : Document) : Option UInt64 :=
+  match e.uintAt doc 0 with
+  | some v => if v.toNat > 0xFFFFFFFF then none else some v
+  | none => none
+
+/-- `td_read_scalar_uint16`: element 0, ignored (`none`) above `UINT16_MAX`. -/
+def Entry.scalarU16 (e : Entry) (doc : Document) : Option UInt64 :=
+  match e.uintAt doc 0 with
+  | some v => if v.toNat > 0xFFFF then none else some v
+  | none => none
+
 def applyEntry (doc : Document) (ifdIndex : UInt32) (st : ParsedIFD)
     (e : Entry) : Except Error ParsedIFD := do
   match e.tag with
   | 0x0100 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v => return { st with image := { st.image with width := v.toUInt32 }, hasWidth := true }
       | none => return st
   | 0x0101 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v => return { st with image := { st.image with height := v.toUInt32 }, hasHeight := true }
       | none => return st
   | 0x0102 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v =>
-          -- C (`td_parse_ifd`) records an error for > 16-bit values but keeps
-          -- parsing with the tag ignored (found by dngfuzz).
-          if v.toNat > 0xFFFF then return st
+          if v.toNat > 0xFFFF then
+            throw { status := .unsupported, stage := .ifd, ifd := ifdIndex,
+                    tag := e.tag, message := "bits_per_sample exceeds 16-bit range" }
           else return { st with image := { st.image with bitsPerSample := v.toUInt16 }, hasBps := true }
       | none => return st
   | 0x0115 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU16 doc with
       | some v => return { st with image := { st.image with samplesPerPixel := v.toUInt16 }, hasSpp := true }
       | none => return st
   | 0x0103 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU16 doc with
       | some v => return { st with image := { st.image with compression := v.toUInt16 }, hasCompression := true }
       | none => return st
   | 0x011C =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU16 doc with
       | some v => return { st with image := { st.image with planarConfiguration := v.toUInt16 } }
       | none => return st
   | 0x013D =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU16 doc with
       | some v => return { st with image := { st.image with predictor := v.toUInt16 } }
       | none => return st
   | 0x0153 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU16 doc with
       | some v => return { st with image := { st.image with sampleFormat := v.toUInt16 } }
       | none => return st
   | 0x0116 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v => return { st with image := { st.image with rowsPerStrip := v.toUInt32 }, hasRows := true }
       | none => return st
   | 0x0142 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v => return { st with image := { st.image with tileWidth := v.toUInt32 }, hasTileWidth := true }
       | none => return st
   | 0x0143 =>
       if e.count.toNat == 0 then return st else
-      match e.uintAt doc 0 with
+      match e.scalarU32 doc with
       | some v => return { st with image := { st.image with tileLength := v.toUInt32 }, hasTileLength := true }
       | none => return st
   | 0x0201 =>

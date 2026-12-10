@@ -1576,6 +1576,13 @@ static int td_decode_one_segment(td_decode_par *par, const tinydng_segment *seg,
       return 0;
   }
   if (st != TINYDNG_OK) {
+    /* Some block decoders return a status without filling `err` (e.g. an
+       empty strip: td_segment_bytes yields NULL for len 0). Record it so the
+       window does not report success (found by the Lean dngfuzz diff). */
+    if (err->status == TINYDNG_OK) {
+      td_set_error(err, st, TINYDNG_STAGE_DECODE, 0, 0, seg->offset,
+                   "segment %u decode failed", (unsigned)seg->index);
+    }
     return 0;
   }
   /* TIFF Predictor (tag 317) belongs to LZW/Deflate-style byte codecs; JPEG
@@ -1733,6 +1740,12 @@ static tinydng_status td_decode_window(tinydng_context *ctx,
       }
       st = workers[t].err.status;
     }
+  }
+  if (st == TINYDNG_OK && par.failed) {
+    /* Defensive: a worker failed without recording an error. */
+    td_set_error(err, TINYDNG_E_DECODE, TINYDNG_STAGE_DECODE, 0, 0, 0,
+                 "segment decode failed");
+    st = TINYDNG_E_DECODE;
   }
   td_ctx_free(ctx, workers);
 done:

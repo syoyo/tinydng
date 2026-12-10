@@ -812,10 +812,12 @@ static tinydng_status td_parse_ifd(tinydng_context *ctx, const td_reader *r,
       case TD_TAG_BITS_PER_SAMPLE:
         if (td_read_scalar_uint(r, &e, &sv)) {
           if (sv > 0xFFFFu) {
+            td_ctx_free(ctx, owned);
             td_set_error(err, TINYDNG_E_UNSUPPORTED, TINYDNG_STAGE_IFD,
                          ifd_index, TD_TAG_BITS_PER_SAMPLE, 0,
                          "bits_per_sample %llu exceeds 16-bit range",
                          (unsigned long long)sv);
+            return TINYDNG_E_UNSUPPORTED;
           } else {
             b->bits_per_sample = (uint16_t)sv;
             b->has_bps = 1;

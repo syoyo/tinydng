@@ -20,6 +20,7 @@
  *   O  Zero-length opcode keeps list parsing    (dng.c opcode walk)
  *   P  LZW strip without EOI + trailing junk    (codec td_lzw_decode)
  *   Q  Allocation-failure injection storm       (all td_ctx_alloc sites)
+ *   R  BitsPerSample > 0xFFFF rejects the open  (tiff.c td_parse_ifd)
  */
 #include <math.h>
 
@@ -999,6 +1000,27 @@ static void case_alloc_failure_injection(void) {
   tinydng_context_destroy(ref_ctx);
 }
 
+/* R: BitsPerSample above the 16-bit range used to record E_UNSUPPORTED in
+ * `err` but keep parsing, so the open "succeeded" with a stale error set (found
+ * by the Lean dngfuzz differential). It must now fail the open cleanly with
+ * E_UNSUPPORTED and release the IFD table. */
+static void case_bps_out_of_range(void) {
+  ent ex[1] = {{258, 4, 1, 0x10000u}};
+  size_t total = 0;
+  uint8_t *buf = build_img(ex, 1, NULL, 0, &total);
+  tinydng_context *ctx = tinydng_context_create(NULL, NULL);
+  tinydng_document *doc = NULL; tinydng_error err; tinydng_status st;
+  st = tinydng_open_memory(ctx, buf, total, NULL, &doc, &err);
+  CHECK(st == TINYDNG_E_UNSUPPORTED,
+        "R: bits_per_sample 0x10000 should be E_UNSUPPORTED (got %d)", (int)st);
+  CHECK(doc == NULL, "R: no document on failure");
+  if (doc) tinydng_document_destroy(ctx, doc);
+  CHECK(tinydng_context_memory_used(ctx) == 0,
+        "R: no leak on reject (used=%zu)", tinydng_context_memory_used(ctx));
+  tinydng_context_destroy(ctx);
+  free(buf);
+}
+
 int main(void) {
   (void)tdt_slurp; /* shared helper unused by this all-in-memory test */
   printf("== v3 security regression fixtures ==\n");
@@ -1019,6 +1041,7 @@ int main(void) {
   case_opcode_zero_nbytes();
   case_lzw_trailing_garbage();
   case_alloc_failure_injection();
+  case_bps_out_of_range();
   printf(g_fail ? "SECURITY: FAILURES\n" : "SECURITY: ALL PASS\n");
   return g_fail;
 }
